@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls:*)",
+      "Bash(dir \"c:\\\\Users\\\\qazxs\\\\OneDrive\\\\圖片\\\\桌面\\\\kill-bluebeam-project-main\\\\wall_merger.py\")",
+      "Bash(python test_collinear_merge.py:*)",
+      "Bash(python test_centerline.py:*)",
+      "Bash(python -c:*)",
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
+      "Bash(dir:*)",
+      "Bash(copy app.py srcapiapp.py)",
+      "Bash(copy dxf_parser.py srcinputdxf_parser.py)",
+      "Bash(copy dxf_group_codes.py srcinputdxf_group_codes.py)",
+      "Bash(copy:*)",
+      "Bash(copy geometry_utils.py srcbusinessgeometry_utils.py)",
+      "Bash(copy precision_config.py srcbusinessprecision_config.py)",
+      "Bash(copy database.py srcdatadatabase.py)",
+      "Bash(python tests/test_lazy_loading.py:*)",
+      "Bash(python -m app.api.app:*)",
+      "Bash(curl:*)",
+      "Bash(tree:*)"
+    ]
+  }
+}
