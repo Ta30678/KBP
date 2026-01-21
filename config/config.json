@@ -1,0 +1,56 @@
+{
+  "app": {
+    "host": "0.0.0.0",
+    "port": 5000,
+    "debug": true,
+    "max_content_length_mb": 500
+  },
+  "paths": {
+    "upload_folder": "uploads",
+    "database": "wall_calculator.db",
+    "static_folder": "static",
+    "cache_folder": "cache"
+  },
+  "file_upload": {
+    "allowed_extensions": ["dxf", "dwg"]
+  },
+  "cache": {
+    "enabled": true,
+    "max_size_mb": 1000,
+    "ttl_hours": 168,
+    "layer_cache_enabled": true,
+    "entity_cache_enabled": true
+  },
+  "performance": {
+    "use_numpy": true,
+    "parallel_threshold_mb": 50,
+    "max_workers": 4,
+    "large_file_threshold_mb": 30
+  },
+  "canvas": {
+    "viewport_margin": 100000,
+    "lod_thresholds": {
+      "bounding_box": 0.05,
+      "simplified_10": 0.2,
+      "simplified_3": 1.0
+    },
+    "drag_sample_rate": 0.2
+  },
+  "wall_detection": {
+    "default_thickness_mm": 150,
+    "thickness_multiplier": 1.5,
+    "distance_tolerance_mm": 1.0,
+    "overlap_threshold_mm": 5.0,
+    "standard_thicknesses_mm": [100, 120, 150, 180, 200]
+  },
+  "collinear_detection": {
+    "distance_tolerance_mm": 5.0,
+    "angle_tolerance_degrees": 1.0,
+    "min_overlap_mm": 1.0
+  },
+  "centerline": {
+    "auto_break": true,
+    "merge_overlaps": true,
+    "custom_tolerance_mm": 1.0
+  }
+}
