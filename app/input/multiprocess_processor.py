@@ -26,7 +26,7 @@ from app.input.dxf_stream_parser.entity_parsers.polyline import PolylineParser
 from app.input.dxf_stream_parser.entity_parsers.hatch import HatchParser
 import math
 
-def worker_process_layers(project_id: int, db_path: str, layers: List[str]) -> List[WallSegment]:
+def worker_process_layers(project_id: int, db_path: str, layers: List[str], insunits: int = 0) -> List[WallSegment]:
     """
     Worker 函數：在獨立進程中運行
     負責從資料庫讀取原始實體數據並解析
@@ -35,6 +35,7 @@ def worker_process_layers(project_id: int, db_path: str, layers: List[str]) -> L
         project_id: 專案 ID
         db_path: 資料庫路徑
         layers: 該 Worker 負責處理的圖層列表
+        insunits: DXF 單位設定 (預先從主進程傳入，避免重複查詢)
         
     Returns:
         提取的 WallSegment 列表 (Picklable)
@@ -68,11 +69,6 @@ def worker_process_layers(project_id: int, db_path: str, layers: List[str]) -> L
         conn = sqlite3.connect(db_path)
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
-        
-        # 取得專案設定 (insunits) 用於數值修約
-        cursor.execute("SELECT insunits FROM projects WHERE id = ?", (project_id,))
-        project_row = cursor.fetchone()
-        insunits = project_row['insunits'] if project_row else 0
         
         placeholders = ','.join('?' * len(layers))
         # Logic: (layer IN (...) OR type='INSERT') AND project_id = ?
@@ -330,7 +326,21 @@ class MultiprocessLayerCoordinator:
         indexer = DXFEntityIndexer(filepath, project_id, db_path)
         indexer.index()  # 檢查並建立索引 (如果是第一次)
         
-        # 1. 任務分配 (Partitioning)
+        # 1. 預先查詢 INSUNITS (只查一次，避免每個 Worker 重複查詢)
+        insunits = 0
+        try:
+            conn = sqlite3.connect(db_path)
+            cursor = conn.cursor()
+            cursor.execute("SELECT insunits FROM projects WHERE id = ?", (project_id,))
+            row = cursor.fetchone()
+            if row:
+                insunits = row[0] or 0
+            conn.close()
+            print(f"[Multiprocess] 預先取得 INSUNITS={insunits}")
+        except Exception as e:
+            print(f"[Multiprocess] 查詢 INSUNITS 失敗: {e}, 使用預設值 0")
+        
+        # 2. 任務分配 (Partitioning)
         # 將圖層列表切分為 N 份 (N = max_workers)
         chunk_size = (len(layers) + self.max_workers - 1) // self.max_workers
         layer_chunks = [layers[i:i + chunk_size] for i in range(0, len(layers), chunk_size)]
@@ -343,13 +353,13 @@ class MultiprocessLayerCoordinator:
         
         all_segments = []
         
-        # 2. 執行並行任務
+        # 3. 執行並行任務
         # 使用 spawn 啟動模式以確保相容性 (Windows)
         ctx = multiprocessing.get_context('spawn')
         with concurrent.futures.ProcessPoolExecutor(max_workers=self.max_workers, mp_context=ctx) as executor:
-            # 提交任務: 傳入 project_id, db_path, chunk
+            # 提交任務: 傳入 project_id, db_path, chunk, insunits
             future_to_chunk = {
-                executor.submit(worker_process_layers, project_id, db_path, chunk): chunk 
+                executor.submit(worker_process_layers, project_id, db_path, chunk, insunits): chunk 
                 for chunk in layer_chunks
             }
             
@@ -361,7 +371,7 @@ class MultiprocessLayerCoordinator:
                     all_segments.extend(segments)
                     # print(f"[Multiprocess] 任務完成，收集 {len(segments)} 條線段")
                 except Exception as e:
-                    print(f"[Multiprocess] 任務失敗 ({chunk[:3]}...): {e}")
+                    print(f"[Multiprocess] 任務失敗 ({chunk}): {e}")
                     import traceback
                     traceback.print_exc()
                     

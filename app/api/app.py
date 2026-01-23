@@ -1548,6 +1548,401 @@ def get_stats_progress(project_id):
     return jsonify(progress)
 
 
+# ==================== 計算物件 API（新功能：與統計分離）====================
+
+@app.route('/api/projects/<int:project_id>/calculate-objects', methods=['POST'])
+def calculate_objects(project_id):
+    """
+    計算選取物件的中心線（儲存到資料庫，不直接統計）
+
+    此 API 執行中心線計算，並將結果儲存到 calculated_centerline_details 表，
+    讓使用者可以先預覽計算結果，確認無誤後再進行統計。
+
+    請求參數:
+        segment_ids: [int] - 選取的線段 ID 列表
+        auto_break: bool - 是否在交叉點切斷中心線，預設 True
+        merge_overlaps: bool - 是否合併重疊的中心線，預設 True
+        insunits: int - 單位設定
+
+    回應:
+        {
+            "success": true,
+            "batch_id": "calc_20260123_163800_123",
+            "summary": {...},
+            "centerlines": [...],
+            "uncovered_segments": [...],
+            "message": "計算完成，結果已儲存"
+        }
+    """
+    import uuid
+    from datetime import datetime
+
+    try:
+        data = request.json or {}
+        segment_ids = data.get('segment_ids', [])
+        auto_break = data.get('auto_break', True)
+        merge_overlaps = data.get('merge_overlaps', True)
+        frontend_insunits = data.get('insunits')
+
+        if not segment_ids:
+            return jsonify({
+                'success': False,
+                'error': '請提供要計算的線段 ID 列表'
+            }), 400
+
+        # 取得專案的 insunits
+        project = db.get_project(project_id)
+        db_insunits = project.get('insunits', 0) if project else 0
+        insunits = frontend_insunits if frontend_insunits is not None else db_insunits
+
+        print(f"[calculate_objects] 收到請求: project_id={project_id}, segment_ids 數量={len(segment_ids)}")
+
+        # 產生批次 ID
+        batch_id = f"calc_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+
+        # 從資料庫取得指定的線段
+        segments = db.get_segments_by_ids(project_id, segment_ids)
+
+        if not segments:
+            return jsonify({
+                'success': False,
+                'error': '找不到指定的線段'
+            }), 404
+
+        # 定義進度更新回調
+        def update_progress(step_name, step_number, total_steps):
+            stats_progress[project_id] = {
+                'running': True,
+                'step': step_name,
+                'step_number': step_number,
+                'total_steps': total_steps,
+                'percent': int((step_number / total_steps) * 100)
+            }
+
+        # 初始化進度
+        update_progress('準備計算物件...', 0, 8)
+
+        try:
+            # 執行中心線計算
+            result = centerline_calculator.calculate_centerlines_from_segments(
+                segments,
+                auto_break=auto_break,
+                merge_overlaps=merge_overlaps,
+                insunits=insunits,
+                progress_callback=update_progress
+            )
+
+            if not result.get('success', False):
+                stats_progress[project_id] = {'running': False, 'step': '計算失敗', 'percent': 0}
+                return jsonify(result), 500
+
+            # 儲存計算結果到資料庫
+            update_progress('儲存計算結果...', 7, 8)
+
+            centerlines = result.get('centerlines', [])
+            uncovered = result.get('uncovered_segments', [])
+            summary = result.get('summary', {})
+
+            batch_record_id = db.save_calculation_batch(
+                project_id=project_id,
+                batch_id=batch_id,
+                centerlines=centerlines,
+                uncovered_segments=uncovered,
+                summary=summary,
+                insunits=insunits
+            )
+
+            update_progress('計算完成!', 8, 8)
+
+            print(f"[calculate_objects] 計算完成，批次 ID: {batch_id}")
+            print(f"  - 中心線: {len(centerlines)} 條")
+            print(f"  - 未配對: {len(uncovered)} 條")
+
+            return jsonify({
+                'success': True,
+                'batch_id': batch_id,
+                'batch_record_id': batch_record_id,
+                'summary': summary,
+                'centerlines': centerlines,
+                'uncovered_segments': uncovered,
+                'nodes': result.get('nodes', []),
+                'by_layer': result.get('by_layer', []),
+                'message': f'計算完成，已儲存 {len(centerlines)} 條中心線'
+            })
+
+        finally:
+            stats_progress[project_id] = {
+                'running': False,
+                'step': '計算完成',
+                'step_number': 8,
+                'total_steps': 8,
+                'percent': 100
+            }
+
+    except Exception as e:
+        import traceback
+        error_msg = f'計算物件時發生錯誤: {str(e)}'
+        print(f"[calculate_objects] 錯誤: {error_msg}")
+        traceback.print_exc()
+        return jsonify({
+            'success': False,
+            'error': error_msg
+        }), 500
+
+
+@app.route('/api/projects/<int:project_id>/calculated-results', methods=['GET'])
+def get_all_calculated_results(project_id):
+    """
+    取得專案所有已計算的結果（用於顯示）
+    """
+    try:
+        results = db.get_all_calculated_results(project_id)
+        return jsonify({
+            'success': True,
+            'centerlines': results['centerlines'],
+            'uncovered_segments': results['uncovered_segments']
+        })
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/projects/<int:project_id>/statistics-from-calculated', methods=['POST'])
+def get_statistics_from_calculated(project_id):
+    """
+    從資料庫中取得已計算的中心線數據，並進行合併後產生統計結果
+
+    特點：
+    1. 支援跨批次合併：如果不同批次的計算結果有重疊（共線），會自動合併
+    2. 只有選取的線段相關的計算結果會被納入統計
+    """
+    try:
+        data = request.json or {}
+        segment_ids = data.get('segment_ids', [])
+
+        if not segment_ids:
+            return jsonify({
+                'success': False,
+                'error': '請提供要統計的線段 ID 列表'
+            }), 400
+
+        print(f"[statistics-from-calculated] 收到請求: project_id={project_id}, segment_ids 數量={len(segment_ids)}")
+
+        # 1. 取得原始數據（未合併）
+        raw_centerlines = db.get_raw_centerlines_for_statistics(project_id, segment_ids)
+        raw_uncovered = db.get_raw_uncovered_for_statistics(project_id, segment_ids)
+
+        if not raw_centerlines and not raw_uncovered:
+            # 檢查是否是因為未計算
+            check_result = db.get_calculated_segments_in_selection(project_id, segment_ids)
+            if check_result['not_calculated']:
+                return jsonify({
+                    'success': False,
+                    'error': '部分選取線段尚未計算',
+                    'not_calculated_count': len(check_result['not_calculated']),
+                    'message': '請先選取線段並按「計算物件」'
+                }), 400
+            else:
+                 return jsonify({
+                    'success': True,
+                    'summary': {
+                        'centerlines': 0, 'centerline_length': 0,
+                        'uncovered_count': 0, 'uncovered_length': 0
+                    },
+                    'centerlines': [], 'uncovered_segments': [], 'by_layer': []
+                })
+
+        # 2. 執行合併邏輯 (Geometry Merge)
+        merged_centerlines = []
+        
+        # 分組偵測共線重疊
+        # 注意：資料庫取出的字典鍵需符合 geometry_utils 預期 (start_x, etc.)，已符合
+        layer_groups = find_collinear_groups_by_layer(raw_centerlines)
+        
+        # 追蹤哪些線段已被合併
+        merged_ids = set()
+        for layer, groups in layer_groups.items():
+            for group in groups:
+                merged_ids.update(group.segment_ids)
+                
+                # 建立合併後的中心線物件
+                merged_centerlines.append({
+                    'id': f"merged_{group.group_id}",
+                    'layer': group.layer,
+                    'start_x': group.merged_start[0],
+                    'start_y': group.merged_start[1],
+                    'end_x': group.merged_end[0],
+                    'end_y': group.merged_end[1],
+                    'length': group.merged_length,
+                    'is_merged': True,
+                    'member_ids': group.segment_ids
+                })
+        
+        # 加入未被合併的獨立線段
+        for cl in raw_centerlines:
+            if cl['id'] not in merged_ids:
+                merged_centerlines.append(cl)
+
+        # 3. 處理未配對線段（通常不合併，或也可選合併）
+        # 這裡選擇直接保留原始未配對線段
+        final_uncovered = raw_uncovered
+
+        # 4. 計算統計摘要
+        total_centerline_length = sum(cl['length'] for cl in merged_centerlines)
+        total_uncovered_length = sum(seg['length'] for seg in final_uncovered)
+
+        # 按圖層分組統計
+        by_layer = {}
+        for cl in merged_centerlines:
+            layer = cl['layer']
+            if layer not in by_layer:
+                by_layer[layer] = {
+                    'layer': layer,
+                    'centerline_count': 0, 'centerline_length': 0,
+                    'uncovered_count': 0, 'uncovered_length': 0
+                }
+            by_layer[layer]['centerline_count'] += 1
+            by_layer[layer]['centerline_length'] += cl['length']
+
+        for seg in final_uncovered:
+            layer = seg['layer']
+            if layer not in by_layer:
+                by_layer[layer] = {
+                    'layer': layer,
+                    'centerline_count': 0, 'centerline_length': 0,
+                    'uncovered_count': 0, 'uncovered_length': 0
+                }
+            by_layer[layer]['uncovered_count'] += 1
+            by_layer[layer]['uncovered_length'] += seg['length']
+
+        print(f"[statistics-from-calculated] 統計完成 (合併後):")
+        print(f"  - 原始中心線數: {len(raw_centerlines)}")
+        print(f"  - 合併後中心線數: {len(merged_centerlines)}")
+        print(f"  - 總長度: {total_centerline_length}")
+
+        return jsonify({
+            'success': True,
+            'summary': {
+                'total_segments': len(segment_ids),
+                'centerlines': len(merged_centerlines),
+                'centerline_length': total_centerline_length,
+                'uncovered_count': len(final_uncovered),
+                'uncovered_length': total_uncovered_length
+            },
+            'centerlines': merged_centerlines,
+            'uncovered_segments': final_uncovered,
+            'by_layer': list(by_layer.values()),
+            'not_calculated_ids': []
+        })
+
+    except Exception as e:
+        import traceback
+        error_msg = f'統計時發生錯誤: {str(e)}'
+        print(f"[statistics-from-calculated] 錯誤: {error_msg}")
+        traceback.print_exc()
+        return jsonify({
+            'success': False,
+            'error': error_msg
+        }), 500
+
+
+@app.route('/api/projects/<int:project_id>/check-calculated', methods=['POST'])
+def check_calculated_segments(project_id):
+    """
+    檢查選取的線段中，有多少已經計算過
+
+    請求參數:
+        segment_ids: [int] - 選取的線段 ID 列表
+
+    回應:
+        {
+            "success": true,
+            "calculated_count": 50,
+            "not_calculated_count": 10,
+            "calculated_ids": [...],
+            "not_calculated_ids": [...]
+        }
+    """
+    try:
+        data = request.json or {}
+        segment_ids = data.get('segment_ids', [])
+
+        if not segment_ids:
+            return jsonify({
+                'success': True,
+                'calculated_count': 0,
+                'not_calculated_count': 0,
+                'calculated_ids': [],
+                'not_calculated_ids': []
+            })
+
+        result = db.get_calculated_segments_in_selection(project_id, segment_ids)
+
+        return jsonify({
+            'success': True,
+            'calculated_count': len(result['calculated']),
+            'not_calculated_count': len(result['not_calculated']),
+            'calculated_ids': result['calculated'],
+            'not_calculated_ids': result['not_calculated'],
+            'batches': result['batches']
+        })
+
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@app.route('/api/projects/<int:project_id>/calculation-batches', methods=['GET'])
+def get_calculation_batches(project_id):
+    """
+    取得專案的所有計算批次記錄
+
+    回應:
+        {
+            "success": true,
+            "batches": [...]
+        }
+    """
+    try:
+        batches = db.get_calculation_batches(project_id)
+        return jsonify({
+            'success': True,
+            'batches': batches
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@app.route('/api/projects/<int:project_id>/calculation-batches/<batch_id>', methods=['DELETE'])
+def delete_calculation_batch(project_id, batch_id):
+    """
+    刪除指定的計算批次
+
+    回應:
+        {
+            "success": true,
+            "message": "批次已刪除"
+        }
+    """
+    try:
+        db.clear_calculation_batch(project_id, batch_id)
+        return jsonify({
+            'success': True,
+            'message': f'批次 {batch_id} 已刪除'
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
 # ==================== 統計 API ====================
 
 @app.route('/api/projects/<int:project_id>/summary', methods=['GET'])

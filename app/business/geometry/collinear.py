@@ -34,21 +34,23 @@ def check_collinear_overlap(
     seg2: dict,
     distance_tolerance: float = 5.0,
     angle_tolerance: float = 1.0,
-    min_overlap: float = 1.0
+    min_overlap: float = 1.0,
+    gap_tolerance: float = 5.0  # 允許 5mm 的間隙
 ) -> Optional[dict]:
     """
-    檢查兩條線段是否共線重疊
+    檢查兩條線段是否共線重疊或接續
 
     共線條件：
     1. 平行（方向向量夾角 < angle_tolerance）
     2. 垂直距離 < distance_tolerance
-    3. 有投影重疊 >= min_overlap
+    3. 有投影重疊 >= min_overlap 或 間隙 <= gap_tolerance
 
     Args:
         seg1, seg2: 線段資料 dict，需包含 id, start_x, start_y, end_x, end_y, length
         distance_tolerance: 共線距離容許誤差 (mm)，預設 5mm
         angle_tolerance: 角度容許誤差 (度)，預設 1°
         min_overlap: 最小重疊長度 (mm)，預設 1mm
+        gap_tolerance: 最大容許間隙 (mm)，預設 5mm
 
     Returns:
         dict 包含重疊資訊，如果不是共線重疊則返回 None
@@ -71,27 +73,68 @@ def check_collinear_overlap(
     if dist is None or dist > distance_tolerance:
         return None
 
-    # 步驟 3: 計算投影重疊
-    overlap = calculate_overlap_region(line1, line2)
-    if overlap is None or overlap['length'] < min_overlap:
+    # 步驟 3: 自行計算重疊/間隙 (取代 calculate_overlap_region 以支援間隙)
+    # 取得 line1 的方向向量
+    v1 = line1.direction_vector()
+    v1_len = v1.length()
+
+    if v1_len < 1e-10:
         return None
 
-    return {
-        'perpendicular_distance': dist,
-        'overlap_length': overlap['length'],
-        'overlap_start': overlap['start'],
-        'overlap_end': overlap['end'],
-        't_start': overlap['t_start'],
-        't_end': overlap['t_end']
-    }
+    # 正規化方向
+    v1_norm = Vector2D(v1.x / v1_len, v1.y / v1_len)
+
+    def project_point(point: Tuple[float, float]) -> float:
+        dx = point[0] - line1.start[0]
+        dy = point[1] - line1.start[1]
+        return dx * v1_norm.x + dy * v1_norm.y
+
+    # 計算所有端點的參數值
+    t1_start = 0.0
+    t1_end = v1_len
+    t2_start = project_point(line2.start)
+    t2_end = project_point(line2.end)
+
+    # 確保 t2_start < t2_end
+    if t2_start > t2_end:
+        t2_start, t2_end = t2_end, t2_start
+
+    # 計算重疊/間隙區間
+    # 實際重疊區間是 [max(start), min(end)]
+    overlap_start = max(t1_start, t2_start)
+    overlap_end = min(t1_end, t2_end)
+    
+    overlap_len = overlap_end - overlap_start
+
+    # 情況 A: 有重疊 (Positive overlap)
+    if overlap_len >= min_overlap:
+        return {
+            'perpendicular_distance': dist,
+            'overlap_length': overlap_len,
+            'is_abutting': False
+        }
+    
+    # 情況 B: 無重疊但間隙夠小 (Abutting / Small Gap)
+    # 間隙 = -overlap_len
+    gap = -overlap_len
+    if gap > 0 and gap <= gap_tolerance:
+         return {
+            'perpendicular_distance': dist,
+            'overlap_length': overlap_len, # 負值表示間隙
+            'is_abutting': True,
+            'gap': gap
+        }
+
+    return None
 
 
-def merge_intervals(intervals: List[Tuple[float, float]]) -> List[Tuple[float, float]]:
+def merge_intervals(intervals: List[Tuple[float, float]], gap_tolerance: float = 0.0) -> List[Tuple[float, float]]:
     """
     合併重疊的區間（經典區間合併演算法）
 
     Args:
         intervals: 區間列表 [(start, end), ...]
+        gap_tolerance: 容許間隙大小，如果兩個區間間距小於等於此值，則合併
 
     Returns:
         合併後的區間列表
@@ -105,11 +148,12 @@ def merge_intervals(intervals: List[Tuple[float, float]]) -> List[Tuple[float, f
 
     for start, end in sorted_intervals[1:]:
         last_start, last_end = result[-1]
-        if start <= last_end:  # 有重疊或相鄰
+        # 如果 start <= last_end + gap，視為重疊或接續
+        if start <= last_end + gap_tolerance:
             # 合併區間
             result[-1] = (last_start, max(last_end, end))
         else:
-            # 不重疊，新增區間
+            # 不重疊且間隙過大，新增區間
             result.append((start, end))
 
     return result
@@ -136,7 +180,7 @@ def project_point_to_line(
     return dx * line_direction.x + dy * line_direction.y
 
 
-def merge_collinear_chain(segments: List[dict]) -> Optional[CollinearGroup]:
+def merge_collinear_chain(segments: List[dict], gap_tolerance: float = 5.0) -> Optional[CollinearGroup]:
     """
     合併共線重疊線段鏈
 
@@ -148,6 +192,7 @@ def merge_collinear_chain(segments: List[dict]) -> Optional[CollinearGroup]:
 
     Args:
         segments: 同一共線群組的線段列表
+        gap_tolerance: 合併時容許的間隙大小 (mm)
 
     Returns:
         CollinearGroup 物件
@@ -223,8 +268,8 @@ def merge_collinear_chain(segments: List[dict]) -> Optional[CollinearGroup]:
             't_end': t_end
         })
 
-    # 合併區間
-    merged_intervals = merge_intervals(intervals)
+    # 合併區間 (使用 gap_tolerance)
+    merged_intervals = merge_intervals(intervals, gap_tolerance)
 
     # 計算合併後總長度
     merged_length = sum(end - start for start, end in merged_intervals)
@@ -272,7 +317,8 @@ def find_collinear_groups(
     segments: List[dict],
     distance_tolerance: float = 5.0,
     angle_tolerance: float = 1.0,
-    min_overlap: float = 1.0
+    min_overlap: float = 1.0,
+    gap_tolerance: float = 5.0
 ) -> List[CollinearGroup]:
     """
     偵測共線重疊線段群組
@@ -282,6 +328,7 @@ def find_collinear_groups(
         distance_tolerance: 共線距離容許誤差 (mm)
         angle_tolerance: 角度容許誤差 (度)
         min_overlap: 最小重疊長度 (mm)
+        gap_tolerance: 最大容許間隙 (mm)
 
     Returns:
         CollinearGroup 列表
@@ -304,7 +351,7 @@ def find_collinear_groups(
 
             # 檢查是否共線重疊
             overlap_info = check_collinear_overlap(
-                seg1, seg2, distance_tolerance, angle_tolerance, min_overlap
+                seg1, seg2, distance_tolerance, angle_tolerance, min_overlap, gap_tolerance
             )
 
             if overlap_info is not None:
@@ -329,7 +376,7 @@ def find_collinear_groups(
         group_segments = [seg_by_id[sid] for sid in member_ids]
 
         # 合併線段鏈
-        merged_group = merge_collinear_chain(group_segments)
+        merged_group = merge_collinear_chain(group_segments, gap_tolerance)
         if merged_group:
             merged_group.group_id = group_id
             result.append(merged_group)
@@ -341,7 +388,8 @@ def find_collinear_groups_by_layer(
     segments: List[dict],
     distance_tolerance: float = 5.0,
     angle_tolerance: float = 1.0,
-    min_overlap: float = 1.0
+    min_overlap: float = 1.0,
+    gap_tolerance: float = 5.0
 ) -> Dict[str, List[CollinearGroup]]:
     """
     按圖層分組偵測共線重疊線段
@@ -351,6 +399,7 @@ def find_collinear_groups_by_layer(
         distance_tolerance: 共線距離容許誤差 (mm)
         angle_tolerance: 角度容許誤差 (度)
         min_overlap: 最小重疊長度 (mm)
+        gap_tolerance: 最大容許間隙 (mm)
 
     Returns:
         Dict[layer_name, List[CollinearGroup]]
@@ -370,7 +419,8 @@ def find_collinear_groups_by_layer(
             layer_segments,
             distance_tolerance,
             angle_tolerance,
-            min_overlap
+            min_overlap,
+            gap_tolerance
         )
         if groups:
             result[layer] = groups

@@ -293,6 +293,89 @@ class DatabaseManager:
                 UNIQUE(project_id, name)
             )
         """)
+
+        # 計算結果表 - 儲存「計算物件」步驟產生的中心線數據（與統計分離）
+        # 使用者按「計算物件」後，結果會儲存在此表，可供後續「統計」使用
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS calculated_centerlines (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL,
+                segment_id INTEGER NOT NULL,
+                source_segment_1_id INTEGER NOT NULL,
+                source_segment_2_id INTEGER NOT NULL,
+                layer TEXT NOT NULL,
+                wall_thickness REAL NOT NULL,
+                start_x REAL NOT NULL,
+                start_y REAL NOT NULL,
+                end_x REAL NOT NULL,
+                end_y REAL NOT NULL,
+                length REAL NOT NULL,
+                is_confirmed INTEGER DEFAULT 0,
+                calculation_batch_id TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+                FOREIGN KEY (segment_id) REFERENCES wall_segments(id) ON DELETE CASCADE,
+                UNIQUE(project_id, segment_id)
+            )
+        """)
+
+        # 計算批次記錄表 - 追蹤每次「計算物件」操作
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS calculation_batches (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL,
+                batch_id TEXT NOT NULL,
+                segment_count INTEGER NOT NULL,
+                centerline_count INTEGER NOT NULL,
+                total_length REAL NOT NULL,
+                uncovered_count INTEGER NOT NULL,
+                uncovered_length REAL NOT NULL,
+                insunits INTEGER DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+                UNIQUE(project_id, batch_id)
+            )
+        """)
+
+        # 計算結果細節表 - 儲存每條中心線的詳細資訊
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS calculated_centerline_details (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                batch_id TEXT NOT NULL,
+                project_id INTEGER NOT NULL,
+                source_segment_1_id INTEGER NOT NULL,
+                source_segment_2_id INTEGER NOT NULL,
+                layer TEXT NOT NULL,
+                wall_thickness REAL NOT NULL,
+                start_x REAL NOT NULL,
+                start_y REAL NOT NULL,
+                end_x REAL NOT NULL,
+                end_y REAL NOT NULL,
+                length REAL NOT NULL,
+                pairing_info TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+            )
+        """)
+
+        # 未配對線段記錄表 - 儲存計算時未能配對的線段
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS uncovered_segments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                batch_id TEXT NOT NULL,
+                project_id INTEGER NOT NULL,
+                segment_id INTEGER NOT NULL,
+                layer TEXT NOT NULL,
+                length REAL NOT NULL,
+                start_x REAL NOT NULL,
+                start_y REAL NOT NULL,
+                end_x REAL NOT NULL,
+                end_y REAL NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+                FOREIGN KEY (segment_id) REFERENCES wall_segments(id) ON DELETE CASCADE
+            )
+        """)
         
         # 建立索引
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_raw_entities_layer ON dxf_raw_entities(project_id, layer)")
@@ -1778,6 +1861,480 @@ class DatabaseManager:
             'by_layer': by_layer,
             'node_stats': node_stats
         }
+
+    # ==================== 計算結果管理 ====================
+
+    def save_calculation_batch(
+        self, 
+        project_id: int, 
+        batch_id: str,
+        centerlines: List[dict],
+        uncovered_segments: List[dict],
+        summary: dict,
+        insunits: int = 0
+    ) -> int:
+        """
+        儲存「計算物件」的結果
+
+        Args:
+            project_id: 專案 ID
+            batch_id: 批次 ID（唯一識別此次計算）
+            centerlines: 中心線列表
+            uncovered_segments: 未配對線段列表
+            summary: 統計摘要
+            insunits: 單位設定
+
+        Returns:
+            批次記錄 ID
+        """
+        cursor = self.conn.cursor()
+
+        # 1. 儲存批次記錄
+        cursor.execute("""
+            INSERT OR REPLACE INTO calculation_batches
+            (project_id, batch_id, segment_count, centerline_count, total_length,
+             uncovered_count, uncovered_length, insunits)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            project_id,
+            batch_id,
+            summary.get('total_segments', 0),
+            summary.get('centerlines', 0),
+            summary.get('centerline_length', 0),
+            summary.get('uncovered_count', 0),
+            summary.get('uncovered_length', 0),
+            insunits
+        ))
+        batch_record_id = cursor.lastrowid
+
+        # 2. 儲存中心線詳情
+        for cl in centerlines:
+            pairing_info = json.dumps(cl.get('pairing')) if cl.get('pairing') else None
+            cursor.execute("""
+                INSERT INTO calculated_centerline_details
+                (batch_id, project_id, source_segment_1_id, source_segment_2_id,
+                 layer, wall_thickness, start_x, start_y, end_x, end_y, length, pairing_info)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                batch_id,
+                project_id,
+                cl.get('source_segment_1_id', 0),
+                cl.get('source_segment_2_id', 0),
+                cl.get('layer', ''),
+                cl.get('wall_thickness', 0),
+                cl.get('start_x', 0),
+                cl.get('start_y', 0),
+                cl.get('end_x', 0),
+                cl.get('end_y', 0),
+                cl.get('length', 0),
+                pairing_info
+            ))
+
+        # 3. 儲存未配對線段
+        for seg in uncovered_segments:
+            cursor.execute("""
+                INSERT INTO uncovered_segments
+                (batch_id, project_id, segment_id, layer, length,
+                 start_x, start_y, end_x, end_y)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                batch_id,
+                project_id,
+                seg.get('id', 0),
+                seg.get('layer', seg.get('dxf_layer', '')),
+                seg.get('length', 0),
+                seg.get('start_x', 0),
+                seg.get('start_y', 0),
+                seg.get('end_x', 0),
+                seg.get('end_y', 0)
+            ))
+
+        # 4. 標記這些線段為已計算（更新 wall_segments）
+        segment_ids = set()
+        for cl in centerlines:
+            if cl.get('source_segment_1_id'):
+                segment_ids.add(cl['source_segment_1_id'])
+            if cl.get('source_segment_2_id'):
+                segment_ids.add(cl['source_segment_2_id'])
+        for seg in uncovered_segments:
+            if seg.get('id'):
+                segment_ids.add(seg['id'])
+
+        if segment_ids:
+            # 將這些線段的計算批次 ID 記錄到 calculated_centerlines 表
+            for seg_id in segment_ids:
+                try:
+                    cursor.execute("""
+                        INSERT OR REPLACE INTO calculated_centerlines
+                        (project_id, segment_id, source_segment_1_id, source_segment_2_id,
+                         layer, wall_thickness, start_x, start_y, end_x, end_y, length,
+                         calculation_batch_id, is_confirmed)
+                        VALUES (?, ?, 0, 0, '', 0, 0, 0, 0, 0, 0, ?, 0)
+                    """, (project_id, seg_id, batch_id))
+                except Exception as e:
+                    print(f"[!] 儲存計算結果失敗 (segment_id={seg_id}): {e}")
+
+        self.conn.commit()
+        print(f"[OK] 已儲存計算批次 {batch_id}: {len(centerlines)} 條中心線, {len(uncovered_segments)} 條未配對線段")
+        return batch_record_id
+
+    def get_calculation_batches(self, project_id: int) -> List[dict]:
+        """取得專案的所有計算批次"""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            SELECT * FROM calculation_batches
+            WHERE project_id = ?
+            ORDER BY created_at DESC
+        """, (project_id,))
+        return [dict(row) for row in cursor.fetchall()]
+
+    def get_calculated_centerlines_by_batch(self, project_id: int, batch_id: str) -> List[dict]:
+        """取得指定批次的中心線詳情"""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            SELECT * FROM calculated_centerline_details
+            WHERE project_id = ? AND batch_id = ?
+        """, (project_id, batch_id))
+        return [dict(row) for row in cursor.fetchall()]
+
+    def get_uncovered_segments_by_batch(self, project_id: int, batch_id: str) -> List[dict]:
+        """取得指定批次的未配對線段"""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            SELECT * FROM uncovered_segments
+            WHERE project_id = ? AND batch_id = ?
+        """, (project_id, batch_id))
+        return [dict(row) for row in cursor.fetchall()]
+
+    def get_calculated_segments_in_selection(self, project_id: int, segment_ids: List[int]) -> dict:
+        """
+        檢查選取的線段中，有多少已經被計算過
+        
+        修改：直接查詢 calculated_centerline_details 和 uncovered_segments 表，
+        而不是依賴 calculated_centerlines 關聯表，確保準確性。
+
+        Args:
+            project_id: 專案 ID
+            segment_ids: 要檢查的線段 ID 列表
+
+        Returns:
+            {
+                'calculated': [已計算的線段 ID 列表],
+                'not_calculated': [未計算的線段 ID 列表],
+                'batches': {batch_id: [線段 ID 列表]}
+            }
+        """
+        if not segment_ids:
+            return {'calculated': [], 'not_calculated': [], 'batches': {}}
+
+        cursor = self.conn.cursor()
+        placeholders = ','.join('?' * len(segment_ids))
+        params = [project_id] + list(segment_ids)
+        
+        calculated_ids = set()
+        batches = {} # batch_id -> [segment_ids]
+
+        try:
+            # 1. 查 Source 1 (中心線)
+            cursor.execute(f"""
+                SELECT source_segment_1_id, batch_id
+                FROM calculated_centerline_details
+                WHERE project_id = ? AND source_segment_1_id IN ({placeholders})
+            """, params)
+            for r in cursor.fetchall():
+                sid, bid = r[0], r[1]
+                calculated_ids.add(sid)
+                if bid not in batches: batches[bid] = []
+                batches[bid].append(sid)
+
+            # 2. 查 Source 2 (中心線)
+            cursor.execute(f"""
+                SELECT source_segment_2_id, batch_id
+                FROM calculated_centerline_details
+                WHERE project_id = ? AND source_segment_2_id IN ({placeholders})
+            """, params)
+            for r in cursor.fetchall():
+                sid, bid = r[0], r[1]
+                calculated_ids.add(sid)
+                if bid not in batches: batches[bid] = []
+                batches[bid].append(sid)
+
+            # 3. 查 Uncovered Segments (未配對線段)
+            cursor.execute(f"""
+                SELECT segment_id, batch_id
+                FROM uncovered_segments
+                WHERE project_id = ? AND segment_id IN ({placeholders})
+            """, params)
+            for r in cursor.fetchall():
+                sid, bid = r[0], r[1]
+                calculated_ids.add(sid)
+                if bid not in batches: batches[bid] = []
+                batches[bid].append(sid)
+        except Exception as e:
+            print(f"[CheckCalculated] 查詢失敗: {e}")
+            # 如果出錯，回退到空結果，避免崩潰
+            return {'calculated': [], 'not_calculated': segment_ids, 'batches': {}}
+
+        not_calculated_ids = [sid for sid in segment_ids if sid not in calculated_ids]
+
+        return {
+            'calculated': list(calculated_ids),
+            'not_calculated': not_calculated_ids,
+            'batches': batches
+        }
+
+    def get_centerlines_for_statistics(self, project_id: int, segment_ids: List[int]) -> dict:
+        """
+        取得選取線段的已計算中心線數據，用於「統計」功能
+
+        Args:
+            project_id: 專案 ID
+            segment_ids: 選取的線段 ID 列表
+
+        Returns:
+            統計所需的中心線和未配對線段數據
+        """
+        # 先找出這些線段對應的計算批次
+        calc_info = self.get_calculated_segments_in_selection(project_id, segment_ids)
+
+        if not calc_info['batches']:
+            return {
+                'success': False,
+                'error': '選取的線段尚未計算，請先按「計算物件」',
+                'not_calculated_count': len(segment_ids)
+            }
+
+        cursor = self.conn.cursor()
+        
+        # 收集所有相關批次的中心線
+        all_centerlines = []
+        all_uncovered = []
+        segment_ids_set = set(segment_ids)
+
+        for batch_id, batch_segment_ids in calc_info['batches'].items():
+            # 取得該批次的中心線（只取涉及選取線段的）
+            centerlines = self.get_calculated_centerlines_by_batch(project_id, batch_id)
+            for cl in centerlines:
+                # 只包含選取線段相關的中心線
+                if (cl['source_segment_1_id'] in segment_ids_set or 
+                    cl['source_segment_2_id'] in segment_ids_set):
+                    all_centerlines.append(cl)
+
+            # 取得該批次的未配對線段（只取涉及選取線段的）
+            uncovered = self.get_uncovered_segments_by_batch(project_id, batch_id)
+            for seg in uncovered:
+                if seg['segment_id'] in segment_ids_set:
+                    all_uncovered.append(seg)
+
+        # 計算統計摘要
+        total_centerline_length = sum(cl['length'] for cl in all_centerlines)
+        total_uncovered_length = sum(seg['length'] for seg in all_uncovered)
+
+        # 按圖層分組
+        by_layer = {}
+        for cl in all_centerlines:
+            layer = cl['layer']
+            if layer not in by_layer:
+                by_layer[layer] = {
+                    'layer': layer,
+                    'centerline_count': 0,
+                    'centerline_length': 0,
+                    'uncovered_count': 0,
+                    'uncovered_length': 0
+                }
+            by_layer[layer]['centerline_count'] += 1
+            by_layer[layer]['centerline_length'] += cl['length']
+
+        for seg in all_uncovered:
+            layer = seg['layer']
+            if layer not in by_layer:
+                by_layer[layer] = {
+                    'layer': layer,
+                    'centerline_count': 0,
+                    'centerline_length': 0,
+                    'uncovered_count': 0,
+                    'uncovered_length': 0
+                }
+            by_layer[layer]['uncovered_count'] += 1
+            by_layer[layer]['uncovered_length'] += seg['length']
+
+        return {
+            'success': True,
+            'summary': {
+                'total_segments': len(segment_ids),
+                'calculated_segments': len(calc_info['calculated']),
+                'not_calculated_segments': len(calc_info['not_calculated']),
+                'centerlines': len(all_centerlines),
+                'centerline_length': total_centerline_length,
+                'uncovered_count': len(all_uncovered),
+                'uncovered_length': total_uncovered_length
+            },
+            'centerlines': all_centerlines,
+            'uncovered_segments': all_uncovered,
+            'by_layer': list(by_layer.values()),
+            'not_calculated_ids': calc_info['not_calculated']
+        }
+
+    def get_all_calculated_results(self, project_id: int) -> dict:
+        """
+        取得專案中所有已計算的結果（用於全域顯示）
+
+        Returns:
+            {
+                'centerlines': [...],
+                'uncovered_segments': [...]
+            }
+        """
+        cursor = self.conn.cursor()
+
+        # 取得所有計算過的中心線
+        cursor.execute("""
+            SELECT 
+                id, batch_id, project_id, source_segment_1_id, source_segment_2_id,
+                layer, wall_thickness, start_x, start_y, end_x, end_y, length, pairing_info
+            FROM calculated_centerline_details
+            WHERE project_id = ?
+        """, (project_id,))
+        centerlines = [dict(row) for row in cursor.fetchall()]
+
+        # 解析 pairing_info
+        for cl in centerlines:
+            if cl.get('pairing_info'):
+                try:
+                    cl['pairing'] = json.loads(cl['pairing_info'])
+                except:
+                    cl['pairing'] = None
+
+        # 取得所有未配對線段
+        cursor.execute("""
+            SELECT 
+                id, batch_id, project_id, segment_id, layer, length,
+                start_x, start_y, end_x, end_y
+            FROM uncovered_segments
+            WHERE project_id = ?
+        """, (project_id,))
+        uncovered = [dict(row) for row in cursor.fetchall()]
+
+        return {
+            'centerlines': centerlines,
+            'uncovered_segments': uncovered
+        }
+
+    def get_raw_centerlines_for_statistics(self, project_id: int, segment_ids: List[int]) -> List[dict]:
+        """
+        取得選取線段相關的原始中心線數據（用於統計前的合併處理）
+
+        Args:
+            project_id: 專案 ID
+            segment_ids: 選取的線段 ID 列表
+
+        Returns:
+            中心線列表（未合併）
+        """
+        if not segment_ids:
+            return []
+
+        # 先找出這些線段對應的計算批次
+        calc_info = self.get_calculated_segments_in_selection(project_id, segment_ids)
+        
+        if not calc_info['batches']:
+            return []
+
+        cursor = self.conn.cursor()
+        all_centerlines = []
+        segment_ids_set = set(segment_ids)
+
+        # 收集所有相關批次的中心線
+        for batch_id in calc_info['batches'].keys():
+            cursor.execute("""
+                SELECT * FROM calculated_centerline_details
+                WHERE project_id = ? AND batch_id = ?
+            """, (project_id, batch_id))
+            
+            for row in cursor.fetchall():
+                cl = dict(row)
+                # 只包含選取線段相關的中心線
+                if (cl['source_segment_1_id'] in segment_ids_set or 
+                    cl['source_segment_2_id'] in segment_ids_set):
+                    
+                    # 補上 id 欄位如果沒有的話（雖然這個表有 id，但以防萬一）
+                    if 'id' not in cl:
+                        cl['id'] = row['id'] if 'id' in row.keys() else 0
+                        
+                    all_centerlines.append(cl)
+
+        return all_centerlines
+
+    def get_raw_uncovered_for_statistics(self, project_id: int, segment_ids: List[int]) -> List[dict]:
+        """
+        取得選取線段相關的原始未配對線段（用於統計前的合併處理）
+        """
+        if not segment_ids:
+            return []
+
+        calc_info = self.get_calculated_segments_in_selection(project_id, segment_ids)
+        if not calc_info['batches']:
+            return []
+
+        cursor = self.conn.cursor()
+        all_uncovered = []
+        segment_ids_set = set(segment_ids)
+
+        for batch_id in calc_info['batches'].keys():
+            cursor.execute("""
+                SELECT * FROM uncovered_segments
+                WHERE project_id = ? AND batch_id = ?
+            """, (project_id, batch_id))
+            
+            for row in cursor.fetchall():
+                seg = dict(row)
+                if seg['segment_id'] in segment_ids_set:
+                    # 為了統一格式，加上 id
+                    if 'id' not in seg:
+                        seg['id'] = row['id']
+                    all_uncovered.append(seg)
+
+        return all_uncovered
+
+    def clear_calculation_batch(self, project_id: int, batch_id: str) -> bool:
+        """
+        清除指定的計算批次
+
+        Args:
+            project_id: 專案 ID
+            batch_id: 批次 ID
+
+        Returns:
+            是否成功
+        """
+        cursor = self.conn.cursor()
+
+        # 刪除中心線詳情
+        cursor.execute("""
+            DELETE FROM calculated_centerline_details
+            WHERE project_id = ? AND batch_id = ?
+        """, (project_id, batch_id))
+
+        # 刪除未配對線段
+        cursor.execute("""
+            DELETE FROM uncovered_segments
+            WHERE project_id = ? AND batch_id = ?
+        """, (project_id, batch_id))
+
+        # 刪除線段的計算記錄
+        cursor.execute("""
+            DELETE FROM calculated_centerlines
+            WHERE project_id = ? AND calculation_batch_id = ?
+        """, (project_id, batch_id))
+
+        # 刪除批次記錄
+        cursor.execute("""
+            DELETE FROM calculation_batches
+            WHERE project_id = ? AND batch_id = ?
+        """, (project_id, batch_id))
+
+        self.conn.commit()
+        return True
 
     def close(self):
         """關閉資料庫連線"""

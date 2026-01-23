@@ -285,11 +285,30 @@
 
               <!-- 統計操作區 -->
               <div class="stats-section">
-                <div class="stats-section-title">選取統計</div>
+                <div class="stats-section-title">計算與統計</div>
+                
+                <!-- 計算物件按鈕（新增） -->
+                <button
+                  class="btn btn-secondary"
+                  id="calculateObjectsBtn"
+                  style="width: 100%; margin-bottom: 8px"
+                  title="計算選取物件的中心線，結果會儲存到資料庫供後續統計使用"
+                >
+                  <span class="btn-icon">
+                    <svg viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>
+                      <path d="M12 2v4m0 12v4m10-10h-4M6 12H2m15.07-7.07l-2.83 2.83m-8.48 8.48l-2.83 2.83m0-14.14l2.83 2.83m8.48 8.48l2.83 2.83" stroke="currentColor" stroke-width="2" fill="none"/>
+                    </svg>
+                  </span>
+                  計算物件
+                </button>
+                
+                <!-- 統計按鈕（修改） -->
                 <button
                   class="btn btn-primary"
                   id="calculateStatsBtn"
                   style="width: 100%; margin-bottom: 12px"
+                  title="從已計算的結果產生統計表（需先按「計算物件」）"
                 >
                   <span class="btn-icon">
                     <svg viewBox="0 0 24 24">
@@ -298,7 +317,7 @@
                       <line x1="6" y1="20" x2="6" y2="14" />
                     </svg>
                   </span>
-                  統計選取的物件
+                  統計選取
                 </button>
                 <!-- 統計進度條 -->
                 <div
@@ -1874,7 +1893,15 @@
           });
         }
 
-        // 統計選取的物件按鈕
+        // 計算物件按鈕（新功能：計算但不統計，結果存入資料庫）
+        const calculateObjectsBtn = document.getElementById("calculateObjectsBtn");
+        if (calculateObjectsBtn) {
+          calculateObjectsBtn.addEventListener("click", () => {
+            calculateObjects();
+          });
+        }
+
+        // 統計選取按鈕（修改：從資料庫調用已計算的結果產生統計）
         const calculateStatsBtn = document.getElementById("calculateStatsBtn");
         if (calculateStatsBtn) {
           calculateStatsBtn.addEventListener("click", () => {
@@ -2801,6 +2828,9 @@
         // 自動縮放以顯示所有內容
         console.log("[confirmLayerSelection] 執行 zoomFit()");
         zoomFit();
+
+        // 移除自動載入計算結果以提升效能
+        // fetchCalculatedResults();
 
         // 同步統計面板的單位選擇器
         syncUnitSelector();
@@ -6119,15 +6149,219 @@
 
       // ==================== 中心線計算功能 ====================
 
-      // ==================== 統計功能 ====================
+      // ==================== 計算物件功能（新增：與統計分離）====================
 
       /**
-       * 計算選取物件的統計資料（使用中心線計算）
+       * 計算選取物件的中心線（儲存到資料庫，不直接產生統計）
        *
        * 新流程：
        * 1. 收集選取線段的 ID
        * 2. 呼叫後端 API 計算中心線
-       * 3. 顯示統計結果（分開顯示中心線長度和未配對長度）
+       * 3. 結果儲存到資料庫，並在 Canvas 上顯示計算結果
+       * 4. 使用者確認結果後，再按「統計選取」產生統計表
+       */
+      async function calculateObjects() {
+        if (state.selectedSegments.length === 0) {
+          showNotification("請先選取物件再進行計算", "error");
+          return;
+        }
+
+        // 1. 收集選取線段的 ID
+        const selectedIds = state.selectedSegments.map((seg) => seg.id);
+        console.log(
+          `[calculateObjects] 選取了 ${selectedIds.length} 條線段`,
+        );
+
+        // 顯示進度條並啟動輪詢
+        const progressContainer = document.getElementById(
+          "statsProgressContainer",
+        );
+        const progressBar = document.getElementById("statsProgressBar");
+        const progressStep = document.getElementById("statsProgressStep");
+        const progressPercent = document.getElementById("statsProgressPercent");
+        const calculateBtn = document.getElementById("calculateObjectsBtn");
+
+        // 顯示進度條，禁用按鈕
+        progressContainer.style.display = "block";
+        progressBar.style.width = "0%";
+        progressStep.textContent = "準備計算物件...";
+        progressPercent.textContent = "0%";
+        calculateBtn.disabled = true;
+        calculateBtn.style.opacity = "0.6";
+
+        // 啟動進度輪詢
+        let progressPollingId = null;
+        const pollProgress = async () => {
+          try {
+            const resp = await fetch(
+              `/api/projects/${state.projectId}/stats-progress`,
+            );
+            const progress = await resp.json();
+            if (progress.running) {
+              progressBar.style.width = progress.percent + "%";
+              progressStep.textContent = progress.step || "計算中...";
+              progressPercent.textContent = progress.percent + "%";
+            }
+          } catch (e) {
+            console.warn("[calculateObjects] 進度輪詢失敗:", e);
+          }
+        };
+        progressPollingId = setInterval(pollProgress, 300);
+
+        showNotification("正在計算物件中心線...", "info");
+
+        try {
+          // 2. 呼叫後端 API 計算物件
+          const response = await fetch(
+            `/api/projects/${state.projectId}/calculate-objects`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                segment_ids: selectedIds,
+                auto_break: true,
+                merge_overlaps: true,
+                insunits: state.insunits,
+              }),
+            },
+          );
+
+          console.log(
+            "[calculateObjects] HTTP 狀態:",
+            response.status,
+            response.statusText,
+          );
+
+          if (!response.ok) {
+            console.error(
+              "[calculateObjects] HTTP 錯誤:",
+              response.status,
+              response.statusText,
+            );
+            const errorText = await response.text();
+            console.error("[calculateObjects] 錯誤內容:", errorText);
+            showNotification(
+              `API 錯誤: ${response.status} ${response.statusText}`,
+              "error",
+            );
+            clearInterval(progressPollingId);
+            progressContainer.style.display = "none";
+            calculateBtn.disabled = false;
+            calculateBtn.style.opacity = "1";
+            return;
+          }
+
+          const result = await response.json();
+          console.log("[calculateObjects] API 回應:", result);
+
+          if (!result.success) {
+            console.error("[calculateObjects] API 失敗:", result.error);
+            showNotification(result.error || "計算失敗", "error");
+            clearInterval(progressPollingId);
+            progressContainer.style.display = "none";
+            calculateBtn.disabled = false;
+            calculateBtn.style.opacity = "1";
+            return;
+          }
+
+          // 3. 呼叫新的 API 獲取所有已計算結果（包含剛計算的和之前的）
+          await fetchCalculatedResults();
+
+          // 4. 清理進度輪詢，顯示完成
+          clearInterval(progressPollingId);
+          progressBar.style.width = "100%";
+          progressStep.textContent = "計算完成!";
+          progressPercent.textContent = "100%";
+
+          console.log(`[calculateObjects] 計算完成:`, result.summary);
+          console.log(`[calculateObjects] 批次 ID:`, result.batch_id);
+
+          state.lastCalculationBatchId = result.batch_id;
+
+          // 5. 重新渲染畫布（顯示中心線）
+          render();
+
+          // 顯示成功訊息
+          const centerlineCount = result.summary?.centerlines || 0;
+          const uncoveredCount = result.summary?.uncovered_count || 0;
+          showNotification(
+            `計算完成：${centerlineCount} 條中心線，${uncoveredCount} 條未配對。結果已儲存，可按「統計選取」產生統計表`,
+            "success",
+          );
+
+          // 延遲隱藏進度條
+          setTimeout(() => {
+            progressContainer.style.display = "none";
+            calculateBtn.disabled = false;
+            calculateBtn.style.opacity = "1";
+          }, 800);
+
+        } catch (error) {
+          console.error("[calculateObjects] 錯誤:", error);
+          showNotification("計算物件時發生錯誤", "error");
+          if (progressPollingId) clearInterval(progressPollingId);
+          progressContainer.style.display = "none";
+          calculateBtn.disabled = false;
+          calculateBtn.style.opacity = "1";
+        }
+      }
+
+      /**
+       * 獲取所有已計算的結果（中心線和未配對線段）
+       * 用於重新整理視圖，確保顯示所有計算過的內容
+       */
+      async function fetchCalculatedResults() {
+        if (!state.projectId) return;
+
+        try {
+          const response = await fetch(
+            `/api/projects/${state.projectId}/calculated-results`
+          );
+          
+          if (!response.ok) {
+            console.error("[fetchCalculatedResults] API 錯誤:", response.status);
+            return;
+          }
+
+          const result = await response.json();
+          if (result.success) {
+            console.log("[fetchCalculatedResults] 成功獲取計算結果");
+            state.centerlines = result.centerlines || [];
+            // 如果後端有返回 nodes，這裡也可以更新 nodes，但目前的 API 只有 centerlines
+            // state.centerlineNodes = result.nodes || []; 
+            state.showCenterlines = true;
+
+            // 更新已計算線段 Set
+            const calculatedSegmentIds = new Set();
+            (state.centerlines || []).forEach(cl => {
+              if (cl.source_segment_1_id) calculatedSegmentIds.add(cl.source_segment_1_id);
+              if (cl.source_segment_2_id) calculatedSegmentIds.add(cl.source_segment_2_id);
+            });
+            
+            // 同時加上未配對線段的 ID
+            (result.uncovered_segments || []).forEach(seg => {
+               if (seg.segment_id) calculatedSegmentIds.add(seg.segment_id); 
+            });
+
+            state.calculatedSegmentIds = calculatedSegmentIds;
+            render();
+          }
+        } catch (e) {
+          console.error("[fetchCalculatedResults] 失敗:", e);
+        }
+      }
+
+
+      // ==================== 統計功能（修改：從資料庫調用已計算結果）====================
+
+      /**
+       * 統計選取物件（從資料庫調用已計算的中心線數據）
+       *
+       * 新流程：
+       * 1. 收集選取線段的 ID
+       * 2. 呼叫後端 API 從資料庫取得已計算的結果
+       * 3. 如果線段尚未計算，提示使用者先按「計算物件」
+       * 4. 顯示統計結果
        */
       async function calculateSelectedStats() {
         if (state.selectedSegments.length === 0) {
@@ -6153,44 +6387,53 @@
         // 顯示進度條，禁用按鈕
         progressContainer.style.display = "block";
         progressBar.style.width = "0%";
-        progressStep.textContent = "準備計算...";
+        progressStep.textContent = "檢查計算狀態...";
         progressPercent.textContent = "0%";
         calculateBtn.disabled = true;
         calculateBtn.style.opacity = "0.6";
 
-        // 啟動進度輪詢
-        let progressPollingId = null;
-        const pollProgress = async () => {
-          try {
-            const resp = await fetch(
-              `/api/projects/${state.projectId}/stats-progress`,
-            );
-            const progress = await resp.json();
-            if (progress.running) {
-              progressBar.style.width = progress.percent + "%";
-              progressStep.textContent = progress.step || "計算中...";
-              progressPercent.textContent = progress.percent + "%";
-            }
-          } catch (e) {
-            console.warn("[calculateSelectedStats] 進度輪詢失敗:", e);
-          }
-        };
-        progressPollingId = setInterval(pollProgress, 300);
-
-        showNotification("正在計算中心線...", "info");
+        showNotification("正在取得統計數據...", "info");
 
         try {
-          // 2. 呼叫後端 API 計算中心線
-          const response = await fetch(
-            `/api/projects/${state.projectId}/calculate-centerlines-from-selection`,
+          // 2. 先檢查是否有尚未計算的線段
+          const checkResponse = await fetch(
+            `/api/projects/${state.projectId}/check-calculated`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 segment_ids: selectedIds,
-                auto_break: true,
-                merge_overlaps: true,
-                insunits: state.insunits, // 傳遞用戶選擇的單位
+              }),
+            },
+          );
+
+          const checkResult = await checkResponse.json();
+          console.log("[calculateSelectedStats] 檢查結果:", checkResult);
+
+          // 如果有未計算的線段，提示使用者
+          if (checkResult.not_calculated_count > 0) {
+            progressContainer.style.display = "none";
+            calculateBtn.disabled = false;
+            calculateBtn.style.opacity = "1";
+            
+            const msg = `選取的 ${selectedIds.length} 條線段中，有 ${checkResult.not_calculated_count} 條尚未計算。請先按「計算物件」按鈕計算這些線段。`;
+            showNotification(msg, "warning");
+            console.warn("[calculateSelectedStats]", msg);
+            return;
+          }
+
+          progressStep.textContent = "取得統計數據...";
+          progressBar.style.width = "50%";
+          progressPercent.textContent = "50%";
+
+          // 3. 從資料庫取得已計算的統計數據
+          const response = await fetch(
+            `/api/projects/${state.projectId}/statistics-from-calculated`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                segment_ids: selectedIds,
               }),
             },
           );
@@ -6215,7 +6458,6 @@
               "error",
             );
             // 清理進度條
-            clearInterval(progressPollingId);
             progressContainer.style.display = "none";
             calculateBtn.disabled = false;
             calculateBtn.style.opacity = "1";
@@ -6227,22 +6469,20 @@
 
           if (!result.success) {
             console.error("[calculateSelectedStats] API 失敗:", result.error);
-            showNotification(result.error || "計算中心線失敗", "error");
+            showNotification(result.error || "取得統計數據失敗", "error");
             // 清理進度條
-            clearInterval(progressPollingId);
             progressContainer.style.display = "none";
             calculateBtn.disabled = false;
             calculateBtn.style.opacity = "1";
             return;
           }
 
-          // 清理進度輪詢，顯示完成
-          clearInterval(progressPollingId);
+          // 顯示完成
           progressBar.style.width = "100%";
-          progressStep.textContent = "計算完成!";
+          progressStep.textContent = "統計完成!";
           progressPercent.textContent = "100%";
 
-          console.log(`[calculateSelectedStats] 計算完成:`, result.summary);
+          console.log(`[calculateSelectedStats] 統計完成:`, result.summary);
 
           // 2.5 更新共線整合後的線段顯示
           if (result.merged_segments) {
@@ -6330,7 +6570,7 @@
           openStatsNameModal();
 
           showNotification(
-            `計算完成：${summary.centerlines} 條中心線`,
+            `統計完成：${summary.centerlines} 條中心線`,
             "success",
           );
 
@@ -6342,9 +6582,8 @@
           }, 800);
         } catch (error) {
           console.error("[calculateSelectedStats] 錯誤:", error);
-          showNotification("計算中心線時發生錯誤", "error");
+          showNotification("取得統計數據時發生錯誤", "error");
           // 清理進度條
-          if (progressPollingId) clearInterval(progressPollingId);
           progressContainer.style.display = "none";
           calculateBtn.disabled = false;
           calculateBtn.style.opacity = "1";
