@@ -4322,11 +4322,14 @@
         }
 
         try {
-          const queryString = segmentIds
-            .map((id) => `segment_ids[]=${id}`)
-            .join("&");
+          // Use POST to avoid URL length limits
           const response = await fetch(
-            `/api/projects/${state.projectId}/identification-points?${queryString}`,
+            `/api/projects/${state.projectId}/identification-points`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ segment_ids: segmentIds }),
+            }
           );
           const data = await response.json();
 
@@ -4335,14 +4338,20 @@
 
           if (data.success) {
             state.identificationPoints = data.points || [];
+            
+            showNotification(`已載入 ${state.identificationPoints.length} 個識別點`, "success");
 
             // 如果有中心線配對資訊，更新識別點的配對關係
             updateIdentificationPointPairings();
 
             render();
+          } else {
+            console.error("[ERROR]API 回傳錯誤:", data);
+            showNotification("載入識別點失敗: " + (data.error || "未知錯誤"), "error");
           }
         } catch (error) {
           console.error("[ERROR] loadIdentificationPoints 失敗:", error);
+          showNotification("載入識別點發生錯誤", "error");
         }
       }
 
@@ -4419,6 +4428,16 @@
         });
 
         updatePropertiesPanel();
+
+        // 如果啟用了識別點顯示，即時更新
+        if (state.showIdentificationPoints) {
+            if (state.selectedSegments.length > 0) {
+                loadIdentificationPoints(state.selectedSegments.map(s => s.id));
+            } else {
+                state.identificationPoints = [];
+                render();
+            }
+        }
       }
 
       // ===== 計算物件的邊界框 =====
@@ -4981,7 +5000,18 @@
               state.selectedSegments.push(clicked);
             }
             updatePropertiesPanel();
-            render();
+            
+            // 如果啟用了識別點顯示，即時更新
+            if (state.showIdentificationPoints) {
+                if (state.selectedSegments.length > 0) {
+                    loadIdentificationPoints(state.selectedSegments.map(s => s.id));
+                } else {
+                    state.identificationPoints = [];
+                    render(); // loadIdentificationPoints 會呼叫 render，但這裡需要手動呼叫
+                }
+            } else {
+                render();
+            }
           } else {
             // ===== 準備框選模式 =====
             // 點擊空白區域：不改變選取集，準備開始框選
@@ -6439,33 +6469,21 @@
         if (checkbox) {
           state.showIdentificationPoints = checkbox.checked;
 
-          // 如果啟用顯示，且有中心線資料，載入識別點
-          if (
-            checkbox.checked &&
-            state.centerlines &&
-            state.centerlines.length > 0
-          ) {
-            console.log("[DEBUG] 從中心線提取線段 ID 並載入識別點...");
-
-            // 從中心線的 source_pair 提取所有線段 ID
-            const segmentIds = new Set();
-            for (const cl of state.centerlines) {
-              if (cl.source_pair) {
-                segmentIds.add(cl.source_pair[0]);
-                segmentIds.add(cl.source_pair[1]);
+          if (checkbox.checked) {
+              // 優化：只載入「已選取線段」的識別點，避免大量線段導致卡頓
+              if (state.selectedSegments.length > 0) {
+                  console.log("[DEBUG] 僅載入已選取線段的識別點...");
+                  const segmentIds = state.selectedSegments.map(s => s.id);
+                  loadIdentificationPoints(segmentIds);
+              } else {
+                  showNotification("請先選取線段以顯示識別點", "info");
+                  state.identificationPoints = []; // 清空
+                  render();
               }
-            }
-
-            console.log("[DEBUG] 提取到的線段 IDs:", Array.from(segmentIds));
-
-            // 載入這些線段的識別點
-            if (segmentIds.size > 0) {
-              loadIdentificationPoints(Array.from(segmentIds));
-              return; // loadIdentificationPoints 會呼叫 render()
-            }
+          } else {
+              state.identificationPoints = [];
+              render();
           }
-
-          render();
         }
       }
 

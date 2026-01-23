@@ -888,27 +888,34 @@ class DatabaseManager:
         cursor = self.conn.cursor()
 
         # Debug: 檢查該專案有多少線段
-        cursor.execute("SELECT COUNT(*) FROM wall_segments WHERE project_id = ?", (project_id,))
-        total_count = cursor.fetchone()[0]
-        print(f"[get_segments_by_ids] 專案 {project_id} 共有 {total_count} 條線段")
+        # cursor.execute("SELECT COUNT(*) FROM wall_segments WHERE project_id = ?", (project_id,))
+        # total_count = cursor.fetchone()[0]
+        # print(f"[get_segments_by_ids] 專案 {project_id} 共有 {total_count} 條線段")
 
-        # Debug: 檢查 ID 範圍
-        cursor.execute("SELECT MIN(id), MAX(id) FROM wall_segments WHERE project_id = ?", (project_id,))
-        id_range = cursor.fetchone()
-        print(f"[get_segments_by_ids] ID 範圍: {id_range[0]} ~ {id_range[1]}")
-        print(f"[get_segments_by_ids] 查詢的 segment_ids: {segment_ids}")
+        # 避免 SQLite "too many SQL variables" 錯誤 (限制通常為 999 或 32766)
+        # 我們分批查詢，每批 900 個
+        CHUNK_SIZE = 900
+        all_results = []
+        
+        # 移除重複 ID 以減少查詢量
+        unique_ids = list(set(segment_ids))
+        print(f"[get_segments_by_ids] 查詢 {len(unique_ids)} 個線段 (原始 {len(segment_ids)} 個)")
 
-        placeholders = ','.join('?' * len(segment_ids))
-        cursor.execute(f"""
-            SELECT ws.*, wc.category_name, wc.color
-            FROM wall_segments ws
-            LEFT JOIN wall_categories wc ON ws.category_id = wc.id
-            WHERE ws.project_id = ? AND ws.id IN ({placeholders})
-        """, [project_id] + list(segment_ids))
-
-        result = [dict(row) for row in cursor.fetchall()]
-        print(f"[get_segments_by_ids] 查詢結果: {len(result)} 條")
-        return result
+        for i in range(0, len(unique_ids), CHUNK_SIZE):
+            chunk = unique_ids[i:i + CHUNK_SIZE]
+            placeholders = ','.join('?' * len(chunk))
+            
+            cursor.execute(f"""
+                SELECT ws.*, wc.category_name, wc.color
+                FROM wall_segments ws
+                LEFT JOIN wall_categories wc ON ws.category_id = wc.id
+                WHERE ws.project_id = ? AND ws.id IN ({placeholders})
+            """, [project_id] + chunk)
+            
+            all_results.extend([dict(row) for row in cursor.fetchall()])
+            
+        print(f"[get_segments_by_ids] 查詢結果: {len(all_results)} 條")
+        return all_results
     
     def update_segment_category(self, segment_id: int, category_id: int, 
                                  record_history: bool = True) -> bool:

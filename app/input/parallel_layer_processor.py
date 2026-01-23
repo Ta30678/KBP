@@ -240,10 +240,8 @@ class ParallelLayerProcessor:
                 # 四捨五入座標
                 rounded_vertices = self.parser._round_vertices(vertices)
                 
-                # 判斷是否為多線段
-                is_polyline = dxftype in ["LWPOLYLINE", "POLYLINE"] and len(rounded_vertices) > 2
-                
-                if is_polyline:
+                # 凡是頂點數 > 2 的都拆開（多線段、圓弧、圓、雲形線等），確保前端與後端僅處理單純線段
+                if len(rounded_vertices) > 2:
                     # 分解多線段
                     parent_id = self.parser._generate_id()
                     for i in range(len(rounded_vertices) - 1):
@@ -269,8 +267,8 @@ class ParallelLayerProcessor:
                             line_index=i
                         )
                         segments.append(segment)
-                else:
-                    # 單線段
+                elif len(rounded_vertices) == 2:
+                    # 單一線段
                     from app.input.dxf_parser import WallSegment
                     segment = WallSegment(
                         id=self.parser._generate_id(),
@@ -281,7 +279,7 @@ class ParallelLayerProcessor:
                         length=self.parser._round_value(
                             self.parser._calculate_polyline_length(vertices)
                         ),
-                        vertices=rounded_vertices if len(rounded_vertices) > 2 else None
+                        vertices=None
                     )
                     segments.append(segment)
                     

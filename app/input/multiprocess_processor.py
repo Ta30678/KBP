@@ -123,26 +123,55 @@ def worker_process_layers(project_id: int, db_path: str, layers: List[str]) -> L
                         # 轉換所有展開後的實體
                         for entity in expanded_entities:
                             # 關鍵修正: 檢查展開後的實體是否在目標圖層中
-                            # 因為我們現在抓取了所有 INSERT (不管它在哪個圖層)
-                            # 所以必須過濾展開後的實體
                             if entity.layer not in target_layers:
                                 continue
 
                             # 應用座標修約
-                            start_pt = round_point(entity.start_point, insunits) if entity.start_point else None
-                            end_pt = round_point(entity.end_point, insunits) if entity.end_point else None
                             vertices = round_vertices(entity.vertices, insunits) if entity.vertices else []
                             
-                            seg = WallSegment(
-                                id=f"w_{pid}_{len(parsed_segments)}",
-                                layer=entity.layer, # 使用展開後的圖層 (或繼承)
-                                entity_type=entity.entity_type,
-                                start_point=start_pt,
-                                end_point=end_pt,
-                                length=entity.length, # 長度通常是重新計算或保留，這裡先保留
-                                vertices=vertices
-                            )
-                            parsed_segments.append(seg)
+                            # 具備多頂點的實體（多線段或已離散化的曲線）拆解為單線段，符合使用者「拆成兩個點單線段」要求
+                            if len(vertices) > 2:
+                                parent_id = f"ie_{pid}_{len(parsed_segments)}"
+                                for i in range(len(vertices) - 1):
+                                    p1 = vertices[i]
+                                    p2 = vertices[i+1]
+                                    dx = p2[0] - p1[0]
+                                    dy = p2[1] - p1[1]
+                                    seg_length = math.sqrt(dx*dx + dy*dy)
+                                    
+                                    if seg_length < 0.1: continue
+                                    
+                                    seg = WallSegment(
+                                        id=f"{parent_id}_{i}",
+                                        layer=entity.layer,
+                                        entity_type="LINE", # 拆解後視為直線
+                                        start_point=p1,
+                                        end_point=p2,
+                                        length=seg_length,
+                                        vertices=None,
+                                        parent_entity_id=parent_id,
+                                        line_index=i
+                                    )
+                                    parsed_segments.append(seg)
+                            elif len(vertices) == 2:
+                                p1 = vertices[0]
+                                p2 = vertices[1]
+                                dx = p2[0] - p1[0]
+                                dy = p2[1] - p1[1]
+                                seg_length = math.sqrt(dx*dx + dy*dy)
+                                
+                                if seg_length < 0.1: continue
+                                
+                                seg = WallSegment(
+                                    id=f"w_{pid}_{len(parsed_segments)}",
+                                    layer=entity.layer,
+                                    entity_type=entity.entity_type,
+                                    start_point=p1,
+                                    end_point=p2,
+                                    length=seg_length,
+                                    vertices=None
+                                )
+                                parsed_segments.append(seg)
                 elif etype == "HATCH":
                     # HATCH 特殊處理: 分解 Loop
                     parser = parsers.get("HATCH")
@@ -160,28 +189,27 @@ def worker_process_layers(project_id: int, db_path: str, layers: List[str]) -> L
                             rounded_loop = round_vertices(loop, insunits)
                             
                             # 分解為線段
-                            if len(rounded_loop) > 2: # 封閉或多邊形
-                                for j in range(len(rounded_loop) - 1):
-                                    p1 = rounded_loop[j]
-                                    p2 = rounded_loop[j+1]
-                                    dx = p2[0] - p1[0]
-                                    dy = p2[1] - p1[1]
-                                    length = math.sqrt(dx*dx + dy*dy)
-                                    
-                                    if length < 0.1: continue
-                                    
-                                    seg = WallSegment(
-                                        id=f"{parent_id}_{i}_{j}",
-                                        layer=layer,
-                                        entity_type="LINE",
-                                        start_point=p1,
-                                        end_point=p2,
-                                        length=length,
-                                        vertices=None,
-                                        parent_entity_id=parent_id,
-                                        line_index=j
-                                    )
-                                    parsed_segments.append(seg)
+                            for j in range(len(rounded_loop) - 1):
+                                p1 = rounded_loop[j]
+                                p2 = rounded_loop[j+1]
+                                dx = p2[0] - p1[0]
+                                dy = p2[1] - p1[1]
+                                length = math.sqrt(dx*dx + dy*dy)
+                                
+                                if length < 0.1: continue
+                                
+                                seg = WallSegment(
+                                    id=f"{parent_id}_{i}_{j}",
+                                    layer=layer,
+                                    entity_type="LINE",
+                                    start_point=p1,
+                                    end_point=p2,
+                                    length=length,
+                                    vertices=None,
+                                    parent_entity_id=parent_id,
+                                    line_index=j
+                                )
+                                parsed_segments.append(seg)
                             # 處理只有兩點的情況? HATCH 邊界通常是多邊形
                 
                 else:
@@ -196,20 +224,18 @@ def worker_process_layers(project_id: int, db_path: str, layers: List[str]) -> L
                             # 應用座標修約
                             vertices = round_vertices(entity.vertices, insunits) if entity.vertices else []
                             
-                            # 判斷是否需要分解 (LWPOLYLINE, POLYLINE)
-                            is_polyline = etype in ["LWPOLYLINE", "POLYLINE"] and len(vertices) > 2
-                            
-                            if is_polyline:
-                                # 分解多線段
+                            # 凡是頂點數 > 2 的都拆開（多線段、圓弧、圓、雲形線等），確保前端與後端僅處理單純線段
+                            if len(vertices) > 2:
+                                # 分解實體
                                 parent_id = f"p_{pid}_{len(parsed_segments)}"
                                 for i in range(len(vertices) - 1):
                                     p1 = vertices[i]
                                     p2 = vertices[i+1]
                                     dx = p2[0] - p1[0]
                                     dy = p2[1] - p1[1]
-                                    length = math.sqrt(dx*dx + dy*dy)
+                                    seg_length = math.sqrt(dx*dx + dy*dy)
                                     
-                                    if length < 0.1: continue
+                                    if seg_length < 0.1: continue
                                     
                                     seg = WallSegment(
                                         id=f"{parent_id}_{i}",
@@ -217,26 +243,30 @@ def worker_process_layers(project_id: int, db_path: str, layers: List[str]) -> L
                                         entity_type="LINE",
                                         start_point=p1,
                                         end_point=p2,
-                                        length=length,
+                                        length=seg_length,
                                         vertices=None,
                                         parent_entity_id=parent_id,
                                         line_index=i
                                     )
                                     parsed_segments.append(seg)
-                            else:
-                                # 單一線段或曲線 (LINE, ARC, CIRCLE, etc.)
-                                start_pt = vertices[0] if vertices else None
-                                end_pt = vertices[-1] if vertices else None
-                                length = entity.length # 使用 parser 計算的總長度 (曲線)
+                            elif len(vertices) == 2:
+                                # 單一線段
+                                p1 = vertices[0]
+                                p2 = vertices[1]
+                                dx = p2[0] - p1[0]
+                                dy = p2[1] - p1[1]
+                                seg_length = math.sqrt(dx*dx + dy*dy)
+                                
+                                if seg_length < 0.1: continue
                                 
                                 seg = WallSegment(
                                     id=f"w_{pid}_{len(parsed_segments)}",
                                     layer=layer,
-                                    entity_type=entity.entity_type,
-                                    start_point=start_pt,
-                                    end_point=end_pt,
-                                    length=length,
-                                    vertices=vertices if len(vertices) > 2 else None
+                                    entity_type=etype,
+                                    start_point=p1,
+                                    end_point=p2,
+                                    length=seg_length,
+                                    vertices=None
                                 )
                                 parsed_segments.append(seg)
                             

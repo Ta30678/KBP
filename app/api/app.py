@@ -1244,7 +1244,7 @@ def clear_centerlines(project_id):
     return jsonify(result)
 
 
-@app.route('/api/projects/<int:project_id>/identification-points', methods=['GET'])
+@app.route('/api/projects/<int:project_id>/identification-points', methods=['GET', 'POST'])
 def get_identification_points(project_id):
     """
     取得指定線段的識別點（端點）
@@ -1252,32 +1252,26 @@ def get_identification_points(project_id):
     用於前端視覺化識別點配對關係
     會自動偵測重疊的識別點並標記 overlap_group
 
-    Query 參數:
+    Query 參數 (GET):
         segment_ids[]: 線段 ID 列表
+
+    Body 參數 (POST):
+        segment_ids: [int] 線段 ID 列表
 
     回應:
         {
             "success": true,
-            "points": [
-                {
-                    "id": "123_start",
-                    "segment_id": 123,
-                    "x": 100.0,
-                    "y": 200.0,
-                    "is_start": true,
-                    "layer": "A-WALL-EXT",
-                    "overlap_group": null,      // 無重疊
-                    "overlap_index": 0,         // 在重疊群組中的索引
-                    "overlap_count": 1          // 重疊群組中的總數
-                },
-                ...
-            ]
+            "points": [...]
         }
     """
-    print(f"[DEBUG] GET /api/projects/{project_id}/identification-points")
-
-    # 取得查詢參數中的線段 ID
-    segment_ids = request.args.getlist('segment_ids[]', type=int)
+    if request.method == 'POST':
+        print(f"[DEBUG] POST /api/projects/{project_id}/identification-points")
+        data = request.json or {}
+        segment_ids = data.get('segment_ids', [])
+    else:
+        print(f"[DEBUG] GET /api/projects/{project_id}/identification-points")
+        # 取得查詢參數中的線段 ID
+        segment_ids = request.args.getlist('segment_ids[]', type=int)
     print(f"[DEBUG] 請求線段 IDs: {segment_ids}")
 
     if not segment_ids:
