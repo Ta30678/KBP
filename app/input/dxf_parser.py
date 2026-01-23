@@ -15,6 +15,9 @@ from app.business.precision_config import get_decimal_places, round_value, round
 # 導入快取管理器
 from app.input.dxf_cache import get_cache
 
+# 導入 DXF 文檔快取
+from app.input.dxf_doc_cache import get_doc_cache
+
 # 導入 DXF 組碼資料庫
 try:
     from app.input.dxf_group_codes import (
@@ -67,14 +70,37 @@ class DXFParser:
         """根據 INSUNITS 四捨五入頂點列表"""
         return round_vertices(vertices, self.insunits)
 
-    def load(self):
-        """載入 DXF 檔案（支援多種版本和編碼）"""
+    def load(self, use_cache: bool = True):
+        """
+        載入 DXF 檔案（支援多種版本和編碼）
+        
+        Args:
+            use_cache: 是否使用文檔快取（預設 True）
+                       如果快取中有該檔案，直接使用快取的 doc 物件
+                       可將 187MB 檔案的載入時間從 35s 降至幾乎 0s
+        """
         import os
+        import time
 
         # 檢查檔案是否存在
         if not os.path.exists(self.filepath):
             print(f"[X] 檔案不存在: {self.filepath}")
             return False
+
+        start_time = time.time()
+        file_size_mb = os.path.getsize(self.filepath) / 1024 / 1024
+        
+        # 嘗試從快取取得
+        if use_cache:
+            doc_cache = get_doc_cache()
+            cached_doc = doc_cache.get(self.filepath)
+            if cached_doc is not None:
+                self.doc = cached_doc
+                # 從快取的文檔讀取標頭資訊
+                self._read_header_info()
+                elapsed = time.time() - start_time
+                print(f"[OK] 從快取載入 DXF: {os.path.basename(self.filepath)} ({file_size_mb:.1f}MB, {elapsed:.2f}秒)")
+                return True
 
         # 嘗試多種方式讀取
         attempts = [
@@ -89,28 +115,20 @@ class DXFParser:
             try:
                 print(f">> 嘗試 {method_name}...")
                 self.doc = read_func()
-                print(f"[OK] 成功載入 DXF 檔案: {self.filepath}")
+                
+                elapsed = time.time() - start_time
+                print(f"[OK] 成功載入 DXF 檔案: {os.path.basename(self.filepath)}")
+                print(f"     大小: {file_size_mb:.1f} MB, 耗時: {elapsed:.2f} 秒")
                 print(f"     DXF 版本: {self.doc.dxfversion}")
                 print(f"     使用方法: {method_name}")
 
                 # 讀取 DXF 標頭變數
-                try:
-                    self.dimscale = self.doc.header.get('$DIMSCALE', 1.0)
-                    print(f"     DIMSCALE: {self.dimscale}")
-                except:
-                    self.dimscale = 1.0
-                    print("     DIMSCALE: 1.0 (預設)")
+                self._read_header_info()
 
-                try:
-                    self.insunits = self.doc.header.get('$INSUNITS', 0)
-                    units_map = {
-                        0: "未指定", 1: "英寸", 2: "英尺", 3: "英里",
-                        4: "毫米", 5: "公分", 6: "公尺", 7: "公里"
-                    }
-                    print(f"     INSUNITS: {self.insunits} ({units_map.get(self.insunits, '其他')})")
-                except:
-                    self.insunits = 0
-                    print("     INSUNITS: 0 (未指定)")
+                # 將載入的文檔存入快取
+                if use_cache:
+                    doc_cache = get_doc_cache()
+                    doc_cache.set(self.filepath, self.doc)
 
                 return True
 
@@ -140,6 +158,28 @@ class DXFParser:
         print("  2. 使用 ODA File Converter 重新轉換，選擇較舊的 DXF 版本（如 2018 ASCII DXF）")
         print("  3. 在 AutoCAD 中開啟後另存為 DXF，選擇 'AutoCAD 2018 DXF' 格式")
         return False
+
+    def _read_header_info(self):
+        """讀取 DXF 標頭變數"""
+        # 讀取 DIMSCALE
+        try:
+            self.dimscale = self.doc.header.get('$DIMSCALE', 1.0)
+            print(f"     DIMSCALE: {self.dimscale}")
+        except:
+            self.dimscale = 1.0
+            print("     DIMSCALE: 1.0 (預設)")
+
+        # 讀取 INSUNITS
+        try:
+            self.insunits = self.doc.header.get('$INSUNITS', 0)
+            units_map = {
+                0: "未指定", 1: "英寸", 2: "英尺", 3: "英里",
+                4: "毫米", 5: "公分", 6: "公尺", 7: "公里"
+            }
+            print(f"     INSUNITS: {self.insunits} ({units_map.get(self.insunits, '其他')})")
+        except:
+            self.insunits = 0
+            print("     INSUNITS: 0 (未指定)")
 
     def load_lightweight(self) -> bool:
         """
@@ -267,6 +307,7 @@ class DXFParser:
         - Section 結構: 0 SECTION / 2 TABLES
         - Table 結構: 0 TABLE / 2 LAYER
         - Layer 結構: 0 LAYER / 2 <name> / 62 <color> / ...
+        - 組碼和值是成對出現：組碼行後面一定跟著值行
         
         Returns:
             Dict[str, dict]: 圖層資訊字典
@@ -275,39 +316,26 @@ class DXFParser:
         in_tables = False
         in_layer_table = False
         current_layer = {}
-        prev_code = None
-        prev_value = None
-        debug_count = 0
-        found_tables_related = []
         
-        for line in f:
-            line = line.strip()
-            
-            # 除錯：記錄前 20 行
-            if debug_count < 20:
-                debug_count += 1
-            
-            # 嘗試解析成組碼
+        # 使用迭代器讀取，這樣可以每次讀取組碼-值對
+        lines_iter = iter(f)
+        
+        while True:
             try:
-                code = int(line)
-                prev_code = code
-                continue
-            except ValueError:
-                pass
-            
-            # 這是一個值行
-            value = line
-            code = prev_code
-            prev_code = None
-            
-            if code is None:
-                continue
-            
-            # 記錄 TABLES 相關的值
-            if 'TABLE' in value.upper() or 'LAYER' in value.upper():
-                found_tables_related.append(f"code={code}, value='{value}'")
-                if len(found_tables_related) <= 5:
-                    print(f"    [DEBUG] 發現相關內容: code={code}, value='{value}'")
+                # 讀取組碼行
+                code_line = next(lines_iter).strip()
+                try:
+                    code = int(code_line)
+                except ValueError:
+                    # 無法解析為組碼，跳過
+                    continue
+                
+                # 讀取值行
+                value_line = next(lines_iter).strip()
+                value = value_line
+                
+            except StopIteration:
+                break
             
             # 進入 TABLES 區段: 0 SECTION 後跟 2 TABLES
             if code == 2 and value.upper() == 'TABLES':
@@ -907,7 +935,8 @@ class DXFParser:
         except Exception as e:
             return []
 
-    def extract_wall_entities(self, wall_layer_prefix: str = "A-WALL", specific_layers: List[str] = None) -> List[WallSegment]:
+    def extract_wall_entities(self, wall_layer_prefix: str = "A-WALL", specific_layers: List[str] = None, 
+                               progress_callback=None) -> List[WallSegment]:
         """
         提取牆相關的實體
         使用 ezdxf.path 確保正確處理所有幾何變換（含 OCS/Bulge）
@@ -916,19 +945,53 @@ class DXFParser:
         Args:
             wall_layer_prefix: 圖層前綴過濾（例如 "A-WALL"），若為 None 則不過濾
             specific_layers: 指定要提取的圖層清單，若提供則優先使用此清單
+            progress_callback: 進度回調函數，接收 (current, total, message) 參數
 
         Returns:
             List[WallSegment]: 提取的線段清單
         """
+        import time
+        
         if not self.doc:
             return []
 
         msp = self.doc.modelspace()
         # 新增 HATCH 到支援的類型
         supported_types = ["LINE", "LWPOLYLINE", "POLYLINE", "ARC", "CIRCLE", "SPLINE", "ELLIPSE"]
+        
+        # 預先計算總實體數（用於進度顯示）
+        start_time = time.time()
+        entities = list(msp)
+        total_entities = len(entities)
+        
+        print(f"[extract_wall_entities] 開始處理 {total_entities:,} 個實體...")
+        if specific_layers:
+            print(f"[extract_wall_entities] 過濾圖層: {specific_layers[:5]}{'...' if len(specific_layers) > 5 else ''}")
+        
+        # 進度追蹤
+        processed = 0
+        insert_count = 0
+        last_progress_time = start_time
 
         # 1. 處理模型空間中的實體
-        for entity in msp:
+        for entity in entities:
+            processed += 1
+            
+            # 每秒最多更新一次進度
+            current_time = time.time()
+            if progress_callback and (current_time - last_progress_time >= 1.0):
+                progress_callback(processed, total_entities, f"處理中... {processed:,}/{total_entities:,}")
+                last_progress_time = current_time
+            
+            # 每處理 10000 個實體打印一次進度
+            if processed % 10000 == 0:
+                elapsed = time.time() - start_time
+                rate = processed / elapsed if elapsed > 0 else 0
+                eta = (total_entities - processed) / rate if rate > 0 else 0
+                print(f"  進度: {processed:,}/{total_entities:,} ({processed/total_entities*100:.1f}%), "
+                      f"線段: {len(self.segments):,}, INSERT: {insert_count}, "
+                      f"速率: {rate:.0f}/秒, 預估剩餘: {eta:.0f}秒")
+            
             dxftype = entity.dxftype()
             if dxftype not in supported_types and dxftype != "INSERT" and dxftype != "HATCH":
                 continue
@@ -1001,9 +1064,16 @@ class DXFParser:
 
             # --- 處理圖塊引用 (INSERT) ---
             elif dxftype == "INSERT":
+                insert_count += 1
                 self._process_insert_entity(entity, wall_layer_prefix, specific_layers)
-                
-        print(f"\n提取到 {len(self.segments)} 條線段")
+        
+        elapsed = time.time() - start_time
+        print(f"\n[extract_wall_entities] 完成!")
+        print(f"  處理實體: {total_entities:,} 個")
+        print(f"  INSERT 展開: {insert_count} 個")
+        print(f"  提取線段: {len(self.segments):,} 條")
+        print(f"  耗時: {elapsed:.2f} 秒 ({total_entities/elapsed:.0f} 實體/秒)")
+        
         return self.segments
 
     def _process_hatch_entity(self, entity, wall_layer_prefix, specific_layers=None):
@@ -1062,52 +1132,66 @@ class DXFParser:
                 )
                 self.segments.append(segment)
 
-    def _process_insert_entity(self, entity, wall_layer_prefix, specific_layers=None):
-        """處理圖塊引用，展開其內容"""
+    def _process_insert_entity(self, entity, wall_layer_prefix, specific_layers=None, depth=0):
+        """
+        處理圖塊引用，使用 ezdxf 的 virtual_entities() 方法正確展開所有實體
+        
+        改進：
+        1. 使用 virtual_entities() 方法處理巢狀 INSERT
+        2. 支援遞歸展開深度限制（防止無限遞歸）
+        3. 直接取得 WCS 座標（不需手動變換）
+        
+        Args:
+            entity: INSERT 實體
+            wall_layer_prefix: 圖層前綴過濾
+            specific_layers: 指定的圖層清單
+            depth: 當前遞歸深度（防止無限遞歸）
+        """
+        MAX_DEPTH = 10  # 最大遞歸深度
+        
+        if depth > MAX_DEPTH:
+            print(f"  [!] INSERT 遞歸深度超過 {MAX_DEPTH}，跳過")
+            return
+        
         try:
-            block_name = entity.dxf.name
-            if block_name not in self.doc.blocks:
-                return
-
-            block = self.doc.blocks[block_name]
-            layer = entity.dxf.layer
-
-            # 取得變換參數
-            insert_point = (entity.dxf.insert.x, entity.dxf.insert.y)
-            x_scale = entity.dxf.xscale if hasattr(entity.dxf, 'xscale') else 1.0
-            y_scale = entity.dxf.yscale if hasattr(entity.dxf, 'yscale') else 1.0
-            rotation = math.radians(entity.dxf.rotation if hasattr(entity.dxf, 'rotation') else 0)
-
-            # 遍歷圖塊中的實體
+            # 使用 virtual_entities() 方法展開圖塊
+            # 這會自動處理巢狀 INSERT 和座標變換
+            insert_layer = entity.dxf.layer
             supported_types = ["LINE", "LWPOLYLINE", "POLYLINE", "ARC", "CIRCLE", "SPLINE", "ELLIPSE"]
-
-            for block_entity in block:
-                dxftype = block_entity.dxftype()
+            
+            # virtual_entities() 回傳已變換到 WCS 的虛擬實體
+            for virtual_entity in entity.virtual_entities():
+                dxftype = virtual_entity.dxftype()
+                
+                # 遞歸處理巢狀 INSERT
+                if dxftype == "INSERT":
+                    self._process_insert_entity(
+                        virtual_entity, 
+                        wall_layer_prefix, 
+                        specific_layers, 
+                        depth + 1
+                    )
+                    continue
+                
                 if dxftype not in supported_types:
                     continue
-
+                
                 # 決定圖層：如果是 0 層，則繼承 INSERT 的圖層
-                block_layer = block_entity.dxf.layer if hasattr(block_entity.dxf, 'layer') else layer
+                block_layer = virtual_entity.dxf.layer if hasattr(virtual_entity.dxf, 'layer') else insert_layer
                 if block_layer == "0":
-                    block_layer = layer
-
+                    block_layer = insert_layer
+                
                 # 根據 specific_layers 或 wall_layer_prefix 過濾圖層
                 if specific_layers is not None and block_layer not in specific_layers:
                     continue
                 elif wall_layer_prefix and not block_layer.startswith(wall_layer_prefix):
                     continue
                 
-                # 提取幾何 (Block Space)
-                vertices_bs = self._get_entity_vertices(block_entity)
-                if len(vertices_bs) < 2:
+                # 提取幾何（virtual_entity 已經在 WCS 中）
+                vertices_ws = self._get_entity_vertices(virtual_entity)
+                if len(vertices_ws) < 2:
                     continue
                 
-                # 轉換為 World Space
-                vertices_ws = []
-                for v in vertices_bs:
-                    tv = self._transform_point(v, insert_point, rotation, x_scale, y_scale)
-                    vertices_ws.append(tv)
-
                 # 建立線段（根據 INSUNITS 四捨五入座標）
                 rounded_ws = self._round_vertices(vertices_ws)
                 
@@ -1151,7 +1235,8 @@ class DXFParser:
                     self.segments.append(segment)
                 
         except Exception as e:
-            # print(f"  [!] 無法處理 INSERT 實體: {e}")
+            if depth == 0:
+                print(f"  [!] 處理 INSERT 實體時發生錯誤: {e}")
             pass
     
     def summarize_by_layer(self) -> Dict[str, dict]:

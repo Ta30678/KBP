@@ -15,6 +15,7 @@ sys.path.insert(0, project_root)
 
 from app.data.database import DatabaseManager
 from app.input.dxf_parser import DXFParser
+
 from app.business.wall_merger import WallMerger, CenterlineCalculator, parallel_groups_to_dict
 from app.business.geometry_utils import find_collinear_groups_by_layer, merge_collinear_chain, LineSegment
 
@@ -182,7 +183,14 @@ def parse_local_dxf():
     
     # 檢查檔案是否存在
     if not os.path.exists(filepath):
-        return jsonify({"success": False, "error": f"檔案不存在: {filepath}"}), 400
+        # 嘗試使用 Windows 反斜線格式
+        alt_path = filepath.replace('/', '\\')
+        if os.path.exists(alt_path):
+            filepath = alt_path
+            print(f"[parse-local] 使用替代路徑: {filepath}")
+        else:
+            print(f"[parse-local] 檔案不存在: {filepath}")
+            return jsonify({"success": False, "error": f"檔案不存在: {filepath}"}), 400
     
     # 檢查副檔名（使用 os.path.splitext 更可靠）
     _, ext = os.path.splitext(filepath)
@@ -227,6 +235,18 @@ def parse_local_dxf():
     
     print(f"[parse-local] 解析完成: 找到 {len(layers)} 個圖層 ({elapsed:.2f} 秒)")
     print(f"[parse-local] 專案 ID: {project_id}")
+
+    # 觸發背景索引 (為了後續的平行載入做準備)
+    # 這裡同步執行，但因為已經讀過一次檔案，且 indexer 是串流讀取，通常很快
+    try:
+        from app.input.dxf_stream_parser.indexer import DXFEntityIndexer
+        indexer = DXFEntityIndexer(filepath, project_id, DB_PATH)
+        print("[parse-local] 開始建立 DXF 實體索引...")
+        index_start = time.time()
+        indexer.index()
+        print(f"[parse-local] 索引建立完成 ({time.time() - index_start:.2f} 秒)")
+    except Exception as e:
+        print(f"[parse-local] 建立索引失敗 (不影響後續流程): {e}")
     
     # 除錯：輸出前 3 個圖層的詳細資料
     for i, (name, data) in enumerate(list(layers.items())[:3]):
@@ -676,7 +696,7 @@ def clear_collinear_merges(project_id):
 @app.route('/api/projects/<int:project_id>/load-layers', methods=['POST'])
 def load_layers_on_demand(project_id):
     """
-    按需載入指定圖層的線段資料
+    按需載入指定圖層的線段資料（支援平行處理）
 
     在使用者選擇要顯示的圖層後呼叫此 API，從 DXF 檔案提取該圖層的線段。
     支援動態新增/刪除圖層：
@@ -685,6 +705,7 @@ def load_layers_on_demand(project_id):
 
     請求參數:
         layers: 要載入的圖層名稱列表 (必填)
+        use_parallel: 是否使用平行處理（預設 True，當圖層 >= 3 時啟用）
 
     回應:
         {
@@ -692,11 +713,16 @@ def load_layers_on_demand(project_id):
             "layers_loaded": ["A-WALL-EXT", "A-WALL-INT"],
             "new_segments_count": 1250,
             "total_segments_count": 1250,
-            "segments": [...]
+            "segments": [...],
+            "processing_mode": "parallel" | "sequential"
         }
     """
+    import time
+    start_time = time.time()
+    
     data = request.json
     layers_to_load = data.get('layers', [])
+    use_parallel = data.get('use_parallel', True)
 
     if not layers_to_load:
         return jsonify({"success": False, "error": "未指定要載入的圖層"}), 400
@@ -720,19 +746,38 @@ def load_layers_on_demand(project_id):
     new_layers = [layer for layer in layers_to_load if layer not in existing_layers]
 
     new_segments_count = 0
+    processing_mode = "cached"
 
     if new_layers:
         print(f"[load-layers] 需要載入新圖層: {new_layers}")
         print(f"[load-layers] 從 DXF 檔案提取: {dxf_filepath}")
 
-        # 重新載入 DXF 並提取新圖層的線段
-        parser = DXFParser(dxf_filepath)
-        if not parser.load():
-            return jsonify({"success": False, "error": "無法載入 DXF 檔案"}), 500
-
-        # 只提取指定圖層的線段
-        new_segments = parser.extract_wall_entities(wall_layer_prefix=None, specific_layers=new_layers)
-
+        # 決定使用平行或順序處理
+        # 當圖層數 >= 3 時使用平行處理
+        if use_parallel and len(new_layers) >= 3:
+            processing_mode = "multiprocess"
+            print(f"[load-layers] 使用多進程平行處理模式 ({len(new_layers)} 個圖層)")
+            
+            # 使用多進程協調器
+            from app.input.multiprocess_processor import MultiprocessLayerCoordinator
+            coordinator = MultiprocessLayerCoordinator()
+            new_segments = coordinator.process_layers_concurrently(project_id, dxf_filepath, new_layers, db_path=DB_PATH)
+            
+        else:
+            processing_mode = "sequential"
+            print(f"[load-layers] 使用順序處理模式 ({len(new_layers)} 個圖層)")
+            
+            # 載入 DXF（使用快取）
+            parser = DXFParser(dxf_filepath)
+            if not parser.load():
+                return jsonify({"success": False, "error": "無法載入 DXF 檔案"}), 500
+            
+            # 使用原有的順序處理
+            new_segments = parser.extract_wall_entities(
+                wall_layer_prefix=None, 
+                specific_layers=new_layers
+            )
+        
         # 匯入新線段到資料庫
         if new_segments:
             segment_dicts = [seg.to_dict() for seg in new_segments]
@@ -758,7 +803,9 @@ def load_layers_on_demand(project_id):
             'is_virtual_merged': seg.get('is_virtual_merged', 0) == 1
         })
 
+    elapsed = time.time() - start_time
     print(f"[load-layers] 回傳 {len(segments_for_frontend)} 條線段（{len(layers_to_load)} 個圖層）")
+    print(f"[load-layers] 處理模式: {processing_mode}, 總耗時: {elapsed:.2f} 秒")
 
     return jsonify({
         "success": True,
@@ -766,7 +813,9 @@ def load_layers_on_demand(project_id):
         "new_layers": new_layers,
         "new_segments_count": new_segments_count,
         "total_segments_count": len(segments_for_frontend),
-        "segments": segments_for_frontend
+        "segments": segments_for_frontend,
+        "processing_mode": processing_mode,
+        "processing_time_seconds": round(elapsed, 2)
     })
 
 
@@ -1388,9 +1437,18 @@ def calculate_centerlines_from_selection(project_id):
         auto_break = data.get('auto_break', True)
         merge_overlaps = data.get('merge_overlaps', True)
 
+        # 優先使用前端傳入的 insunits（用戶手動選擇的單位）
+        # 如果沒有傳入，才從資料庫讀取
+        frontend_insunits = data.get('insunits')
+
         # 取得專案的 insunits 用於座標精度計算
         project = db.get_project(project_id)
-        insunits = project.get('insunits', 0) if project else 0
+        db_insunits = project.get('insunits', 0) if project else 0
+
+        # 優先順序: 前端傳入 > 資料庫值
+        insunits = frontend_insunits if frontend_insunits is not None else db_insunits
+
+        print(f"[calculate_centerlines_from_selection] INSUNITS: frontend={frontend_insunits}, db={db_insunits}, final={insunits}")
 
         print(f"[calculate_centerlines_from_selection] 收到請求: project_id={project_id}, segment_ids 數量={len(segment_ids)}")
         print(f"[calculate_centerlines_from_selection] segment_ids: {segment_ids[:10]}..." if len(segment_ids) > 10 else f"[calculate_centerlines_from_selection] segment_ids: {segment_ids}")

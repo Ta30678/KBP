@@ -269,6 +269,34 @@ class DatabaseManager:
             )
         """)
 
+        # 原始實體表 - 儲存 DXF 解析出的原始實體資料（用於平行處理）
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS dxf_raw_entities (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL,
+                layer TEXT NOT NULL,
+                type TEXT NOT NULL,
+                data_json TEXT NOT NULL,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+            )
+        """)
+
+        # 圖塊定義表 - 儲存 DXF 圖塊定義
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS dxf_blocks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                base_point_json TEXT,
+                data_json TEXT,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+                UNIQUE(project_id, name)
+            )
+        """)
+        
+        # 建立索引
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_raw_entities_layer ON dxf_raw_entities(project_id, layer)")
+
         self.conn.commit()
 
         # 執行資料庫遷移（為既有資料表新增欄位）- 必須在建立索引之前

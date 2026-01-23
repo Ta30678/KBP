@@ -4,6 +4,7 @@
 """
 import math
 from typing import List, Tuple, Optional, Dict, Set
+import numpy as np
 
 # 精度設定
 DEFAULT_PRECISION = 2
@@ -90,30 +91,88 @@ def find_all_intersections(segments: List[dict]) -> Dict[int, List[Tuple[float, 
     intersections: Dict[int, List[Tuple[float, float]]] = {}
     
     n = len(segments)
-    for i in range(n):
-        seg1 = segments[i]
-        p1 = (seg1['start_x'], seg1['start_y'])
-        p2 = (seg1['end_x'], seg1['end_y'])
-        seg1_id = seg1['id']
+    if n < 2:
+        return intersections
         
-        for j in range(i + 1, n):
-            seg2 = segments[j]
-            p3 = (seg2['start_x'], seg2['start_y'])
-            p4 = (seg2['end_x'], seg2['end_y'])
-            seg2_id = seg2['id']
+    # ---------------------------------------------------------
+    # NumPy Vectorized Implementation
+    # ---------------------------------------------------------
+    
+    # 1. 準備資料
+    starts = np.array([[s['start_x'], s['start_y']] for s in segments], dtype=np.float64)
+    ends = np.array([[s['end_x'], s['end_y']] for s in segments], dtype=np.float64)
+    ids = np.array([s['id'] for s in segments]) 
+    
+    # 計算方向向量 d = p2 - p1
+    d = ends - starts
+    
+    # 2. 迭代並向量化檢查
+    for i in range(n):
+        if i + 1 >= n:
+            break
             
-            # 計算交點
-            intersection = line_segment_intersection(p1, p2, p3, p4)
+        # Segment i
+        p1 = starts[i]
+        d1 = d[i]
+        id1 = ids[i]
+        
+        # Segments j (j > i)
+        p3s = starts[i+1:]
+        d2s = d[i+1:]
+        current_ids = ids[i+1:]
+        
+        # Denom = cross(d1, d2s)
+        # d1=(dx1, dy1), d2=(dx2, dy2)
+        # cross = dx1*dy2 - dy2*dx1
+        denom = d1[0] * d2s[:, 1] - d1[1] * d2s[:, 0]
+        
+        # 過濾平行線 (denom ~ 0)
+        non_parallel = np.abs(denom) > 1e-10
+        valid_idx = np.where(non_parallel)[0]
+        
+        if len(valid_idx) == 0:
+            continue
             
-            if intersection is not None:
-                # 為兩條線段都記錄這個交點
-                if seg1_id not in intersections:
-                    intersections[seg1_id] = []
-                if seg2_id not in intersections:
-                    intersections[seg2_id] = []
-                
-                intersections[seg1_id].append(intersection)
-                intersections[seg2_id].append(intersection)
+        # 縮減候選集
+        denom_v = denom[valid_idx]
+        p3_v = p3s[valid_idx]
+        d2_v = d2s[valid_idx]
+        ids_v = current_ids[valid_idx]
+        
+        # Vector dp = p3 - p1
+        dp = p3_v - p1 
+        
+        # t = cross(dp, d2) / denom
+        t_nums = dp[:, 0] * d2_v[:, 1] - dp[:, 1] * d2_v[:, 0]
+        t = t_nums / denom_v
+        
+        # u = cross(dp, d1) / denom
+        u_nums = dp[:, 0] * d1[1] - dp[:, 1] * d1[0]
+        u = u_nums / denom_v
+        
+        # 檢查交點是否在線段內部 (0 < t < 1, 0 < u < 1)
+        # 使用寬鬆的邊界 (0.001) 避免端點誤判
+        mask = (t > 0.001) & (t < 0.999) & (u > 0.001) & (u < 0.999)
+        
+        final_idx = np.where(mask)[0]
+        
+        for idx in final_idx:
+            # 計算交點座標
+            t_val = t[idx]
+            ix = p1[0] + t_val * d1[0]
+            iy = p1[1] + t_val * d1[1]
+            pt = _round_point((float(ix), float(iy)))
+            
+            id2 = ids_v[idx]
+            
+            if id1 not in intersections: intersections[id1] = []
+            if id2 not in intersections: intersections[id2] = []
+            
+            # 避免重複添加 (雖然 set 可能更好，這裡維持 list 介面)
+            if pt not in intersections[id1]:
+                intersections[id1].append(pt)
+            if pt not in intersections[id2]:
+                intersections[id2].append(pt)
     
     return intersections
 

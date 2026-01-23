@@ -3,8 +3,9 @@
 Vector2D 和 LineSegment 的定義
 """
 import math
-from typing import Tuple, Optional
+from typing import Tuple, Optional, Union
 from dataclasses import dataclass
+import numpy as np
 
 
 @dataclass
@@ -260,3 +261,41 @@ def endpoints_too_close(line1: LineSegment, line2: LineSegment,
             if point_distance(e1, e2) < threshold:
                 return True
     return False
+
+
+def batch_calculate_lengths(vectors: np.ndarray) -> np.ndarray:
+    """
+    批量計算向量長度
+    Args:
+        vectors: (N, 2) 向量陣列
+    Returns:
+        (N,) 長度陣列
+    """
+    return np.linalg.norm(vectors, axis=1)
+
+
+def batch_normalize(vectors: np.ndarray) -> np.ndarray:
+    """
+    批量正規化向量
+    Args:
+        vectors: (N, 2) 向量陣列
+    Returns:
+        (N, 2) 正規化向量陣列
+    """
+    norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+    # 避免除以零
+    norms[norms < 1e-10] = 1.0
+    return vectors / norms
+
+
+def batch_dot_product(v1: np.ndarray, v2: np.ndarray) -> np.ndarray:
+    """
+    批量計算點積
+    Args:
+        v1: (N, 2)
+        v2: (N, 2)
+    Returns:
+        (N,) 點積陣列
+    """
+    return np.einsum('ij,ij->i', v1, v2)
+

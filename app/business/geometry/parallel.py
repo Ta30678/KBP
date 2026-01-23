@@ -4,6 +4,8 @@ ParallelPair, ParallelGroup, find_parallel_* 等函式
 """
 from typing import Tuple, Optional, List, Dict
 from dataclasses import dataclass, field
+import numpy as np
+import math
 
 from .primitives import (
     LineSegment,
@@ -242,25 +244,107 @@ def find_parallel_groups(
     # 建立 ID 到線段的對應
     seg_by_id: Dict[int, dict] = {seg['id']: seg for seg in segments}
 
-    # 對每對線段檢查是否相關
     n = len(segments)
+
+    # ---------------------------------------------------------
+    # NumPy Vectorized Implementation
+    # ---------------------------------------------------------
+    
+    # 1. 準備資料
+    starts = np.array([[s['start_x'], s['start_y']] for s in segments], dtype=np.float64)
+    ends = np.array([[s['end_x'], s['end_y']] for s in segments], dtype=np.float64)
+    ids = np.array([s['id'] for s in segments]) 
+    
+    # 計算向量與長度
+    vecs = ends - starts
+    lengths = np.linalg.norm(vecs, axis=1)
+    
+    # 過濾無效線段
+    valid_mask = lengths > 1e-10
+    
+    # 正規化方向向量
+    dirs = np.zeros_like(vecs)
+    if np.any(valid_mask):
+        dirs[valid_mask] = vecs[valid_mask] / lengths[valid_mask, np.newaxis]
+    
+    # 預先計算 Cosine 閾值
+    cos_threshold = math.cos(math.radians(angle_tolerance))
+    
+    # 2. 迭代並向量化檢查
     for i in range(n):
-        seg1 = segments[i]
-        for j in range(i + 1, n):
-            seg2 = segments[j]
-
-            # 檢查是否相關
-            dist = check_segments_related(
-                seg1, seg2, max_distance, angle_tolerance, min_overlap
-            )
-
-            if dist is not None:
-                # 合併到同一群組
-                uf.union(seg1['id'], seg2['id'])
-
-                # 記錄距離
-                key = (min(seg1['id'], seg2['id']), max(seg1['id'], seg2['id']))
-                distances[key] = dist
+        if not valid_mask[i]:
+            continue
+            
+        # 只檢查 j > i 的部分
+        if i + 1 >= n:
+            break
+            
+        current_dir = dirs[i]
+        
+        # 目標線段資料 (j = i+1 ... n-1)
+        target_dirs = dirs[i+1:] 
+        
+        # A. 平行性檢查
+        dots = target_dirs @ current_dir
+        is_parallel = np.abs(dots) >= cos_threshold
+        candidates_rel = np.where(is_parallel)[0]
+        
+        if len(candidates_rel) == 0:
+            continue
+            
+        # B. 距離檢查
+        A = starts[i]
+        D_vector = current_dir
+        
+        P1s = starts[i+1:][candidates_rel]
+        P2s = ends[i+1:][candidates_rel]
+        
+        AP1 = P1s - A
+        AP2 = P2s - A
+        
+        cross1 = np.abs(D_vector[0] * AP1[:, 1] - D_vector[1] * AP1[:, 0])
+        cross2 = np.abs(D_vector[0] * AP2[:, 1] - D_vector[1] * AP2[:, 0])
+        
+        avg_dists = (cross1 + cross2) / 2.0
+        
+        dist_pass = avg_dists <= max_distance
+        valid_dist_rel = np.where(dist_pass)[0]
+        
+        if len(valid_dist_rel) == 0:
+            continue
+            
+        # C. 重疊檢查
+        final_rel = candidates_rel[valid_dist_rel]
+        final_dists = avg_dists[valid_dist_rel]
+        
+        P1s_final = P1s[valid_dist_rel]
+        P2s_final = P2s[valid_dist_rel]
+        
+        t1s = (P1s_final - A) @ D_vector
+        t2s = (P2s_final - A) @ D_vector
+        
+        t_min = np.minimum(t1s, t2s)
+        t_max = np.maximum(t1s, t2s)
+        
+        len_i = lengths[i]
+        ov_start = np.maximum(0, t_min)
+        ov_end = np.minimum(len_i, t_max)
+        
+        ov_len = ov_end - ov_start
+        overlap_pass = ov_len >= min_overlap
+        
+        final_valid = np.where(overlap_pass)[0]
+        
+        for idx in final_valid:
+            j = final_rel[idx] + (i + 1)
+            dist = final_dists[idx]
+            
+            id1 = ids[i]
+            id2 = ids[j]
+            
+            uf.union(id1, id2)
+            key = (min(id1, id2), max(id1, id2))
+            distances[key] = float(dist)
 
     # 取得所有群組
     raw_groups = uf.get_groups()
