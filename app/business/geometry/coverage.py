@@ -433,11 +433,22 @@ def apply_pacman_stop_conditions(
     if not centerlines:
         return []
 
-    # 建立來源線段對應表
+    # 建立線段 ID → 線段資料的查詢表
+    seg_by_id: Dict = {}
+    for seg1, seg2, _ in parallel_pairs:
+        seg_by_id[seg1['id']] = seg1
+        seg_by_id[seg2['id']] = seg2
+    for seg in all_selected_segments:
+        seg_by_id[seg['id']] = seg
+
+    # 使用 source_pair 屬性（而非位置索引）建立來源線段對應表
+    # 這樣即使 centerlines 經過合併/切斷後順序改變，仍能正確對應
     source_pairs_by_centerline: Dict[int, Tuple[dict, dict]] = {}
-    for i, cl in enumerate(centerlines):
-        if i < len(parallel_pairs):
-            seg1, seg2, _ = parallel_pairs[i]
+    for cl in centerlines:
+        src_id1, src_id2 = cl.source_pair
+        seg1 = seg_by_id.get(src_id1)
+        seg2 = seg_by_id.get(src_id2)
+        if seg1 is not None and seg2 is not None:
             source_pairs_by_centerline[cl.id] = (seg1, seg2)
 
     result: List[CenterlineSegment] = []

@@ -85,7 +85,8 @@ from .centerline import (
     apply_centerline_breaks,
     detect_collinear_centerlines,
     merge_overlapping_centerlines,
-    
+    merge_adjacent_collinear_centerlines,
+
     # 節點處理（修復 3 和 5）
     deduplicate_nodes,
     filter_orphan_nodes,
@@ -197,7 +198,8 @@ __all__ = [
     'apply_centerline_breaks',
     'detect_collinear_centerlines',
     'merge_overlapping_centerlines',
-    
+    'merge_adjacent_collinear_centerlines',
+
     # 節點處理（修復 3 和 5）
     'deduplicate_nodes',
     'filter_orphan_nodes',

@@ -3,6 +3,7 @@
 check_multi_thickness_parallel, calculate_centerline, build_centerlines_from_pairs 等函式
 """
 import math
+from collections import defaultdict
 from typing import Tuple, Optional, List, Dict
 
 from .primitives import (
@@ -114,6 +115,72 @@ def check_multi_thickness_parallel(
     return best_match
 
 
+def project_overlap_interval(
+    seg_a: dict,
+    seg_b: dict
+) -> Optional[Tuple[float, float]]:
+    """
+    將 seg_b 投影到 seg_a 的方向軸上，回傳 seg_a 上被覆蓋的正規化區間 (0-1)。
+
+    Args:
+        seg_a: 被投影的參考線段
+        seg_b: 投影來源線段
+
+    Returns:
+        (t_start, t_end) 正規化到 [0, 1]，若無重疊則回傳 None
+    """
+    ax, ay = seg_a['start_x'], seg_a['start_y']
+    bx, by = seg_a['end_x'], seg_a['end_y']
+
+    vx = bx - ax
+    vy = by - ay
+    v_len = math.sqrt(vx * vx + vy * vy)
+
+    if v_len < 1e-10:
+        return None
+
+    nx = vx / v_len
+    ny = vy / v_len
+
+    def project(px, py):
+        return ((px - ax) * nx + (py - ay) * ny) / v_len
+
+    t_b_start = project(seg_b['start_x'], seg_b['start_y'])
+    t_b_end = project(seg_b['end_x'], seg_b['end_y'])
+
+    if t_b_start > t_b_end:
+        t_b_start, t_b_end = t_b_end, t_b_start
+
+    overlap_start = max(0.0, t_b_start)
+    overlap_end = min(1.0, t_b_end)
+
+    if overlap_start >= overlap_end:
+        return None
+
+    return (overlap_start, overlap_end)
+
+
+def intervals_overlap(
+    interval_a: Tuple[float, float],
+    interval_b: Tuple[float, float],
+    tolerance: float = 0.01
+) -> bool:
+    """
+    檢查兩個區間是否重疊超過 tolerance。
+
+    Args:
+        interval_a: (start, end) 第一個區間
+        interval_b: (start, end) 第二個區間
+        tolerance: 最小重疊量（正規化值，預設 0.01 = 線段長度的 1%）
+
+    Returns:
+        True 表示區間重疊
+    """
+    overlap_start = max(interval_a[0], interval_b[0])
+    overlap_end = min(interval_a[1], interval_b[1])
+    return (overlap_end - overlap_start) > tolerance
+
+
 def find_parallel_pairs_multi_thickness(
     segments: List[dict],
     custom_thickness: float = None,
@@ -204,22 +271,39 @@ def find_parallel_pairs_multi_thickness(
             # 第二步：按距離排序（距離越小越優先）
             candidate_pairs.sort(key=lambda x: x['actual_distance'])
             
-            # 第三步：貪婪選擇配對（避免重複配對）
-            used_segments = set()
-            
+            # 第三步：區間覆蓋貪婪選擇配對（允許同一線段的不同區段重用）
+            segment_pairings = defaultdict(list)  # seg_id -> [(start_t, end_t), ...]
+
             for candidate in candidate_pairs:
-                seg1_id = candidate['seg1'].get('id')
-                seg2_id = candidate['seg2'].get('id')
-                
-                # 如果兩條線段都未被配對，則配對
-                if seg1_id not in used_segments and seg2_id not in used_segments:
-                    final_result.append((
-                        candidate['seg1'],
-                        candidate['seg2'],
-                        candidate['match']
-                    ))
-                    used_segments.add(seg1_id)
-                    used_segments.add(seg2_id)
+                seg1 = candidate['seg1']
+                seg2 = candidate['seg2']
+                seg1_id = seg1.get('id')
+                seg2_id = seg2.get('id')
+
+                # 計算此配對在兩條線段上的覆蓋區間
+                overlap_on_seg1 = project_overlap_interval(seg1, seg2)
+                overlap_on_seg2 = project_overlap_interval(seg2, seg1)
+
+                if overlap_on_seg1 is None or overlap_on_seg2 is None:
+                    continue
+
+                # 檢查是否與已有配對的區間衝突
+                seg1_conflict = any(
+                    intervals_overlap(overlap_on_seg1, existing)
+                    for existing in segment_pairings[seg1_id]
+                )
+                seg2_conflict = any(
+                    intervals_overlap(overlap_on_seg2, existing)
+                    for existing in segment_pairings[seg2_id]
+                )
+
+                if seg1_conflict or seg2_conflict:
+                    continue
+
+                # 接受配對
+                final_result.append((seg1, seg2, candidate['match']))
+                segment_pairings[seg1_id].append(overlap_on_seg1)
+                segment_pairings[seg2_id].append(overlap_on_seg2)
 
     return final_result
 
@@ -230,12 +314,11 @@ def find_nearest_endpoint_pairing(
     seg2: dict
 ) -> Tuple[Tuple[str, str], Tuple[str, str]]:
     """
-    找出兩條平行線段端點的最近鄰配對
+    找出兩條平行線段端點的最近鄰配對（投影方向匹配）
 
-    對於線段 A(A1, A2) 和 B(B1, B2)：
-    - 計算 A1 到 B1、B2 的距離
-    - A1 配對距離最近的 B 端點
-    - A2 配對剩餘的 B 端點
+    使用較長線段的方向作為參考軸，將所有端點投影到此軸上，
+    依投影位置配對（位置接近的端點配在一起），避免長短線段
+    因歐幾里得距離造成的錯誤配對。
 
     Args:
         seg1, seg2: 線段資料 dict
@@ -243,20 +326,40 @@ def find_nearest_endpoint_pairing(
     Returns:
         ((A_point_id, B_point_id), (A_point_id, B_point_id)) - 兩組端點配對
     """
-    # 提取端點座標
     A1 = (seg1['start_x'], seg1['start_y'])
     A2 = (seg1['end_x'], seg1['end_y'])
     B1 = (seg2['start_x'], seg2['start_y'])
     B2 = (seg2['end_x'], seg2['end_y'])
 
-    # 計算 A1 到 B1、B2 的距離
-    dist_A1_B1 = point_distance(A1, B1)
-    dist_A1_B2 = point_distance(A1, B2)
+    # 使用較長線段的方向作為投影參考軸
+    len1 = seg1.get('length', point_distance(A1, A2))
+    len2 = seg2.get('length', point_distance(B1, B2))
+
+    if len1 >= len2:
+        ref_start, ref_end = A1, A2
+    else:
+        ref_start, ref_end = B1, B2
+
+    dx = ref_end[0] - ref_start[0]
+    dy = ref_end[1] - ref_start[1]
+
+    # 將所有端點投影到參考方向上
+    def proj(px, py):
+        return (px - ref_start[0]) * dx + (py - ref_start[1]) * dy
+
+    t_A1 = proj(A1[0], A1[1])
+    t_A2 = proj(A2[0], A2[1])
+    t_B1 = proj(B1[0], B1[1])
+    t_B2 = proj(B2[0], B2[1])
+
+    # 比較兩種配對方式的投影距離差之和
+    straight_diff = abs(t_A1 - t_B1) + abs(t_A2 - t_B2)
+    cross_diff = abs(t_A1 - t_B2) + abs(t_A2 - t_B1)
 
     seg1_id = str(seg1['id'])
     seg2_id = str(seg2['id'])
 
-    if dist_A1_B1 <= dist_A1_B2:
+    if straight_diff <= cross_diff:
         pair1 = (f"{seg1_id}_start", f"{seg2_id}_start")
         pair2 = (f"{seg1_id}_end", f"{seg2_id}_end")
     else:
@@ -317,7 +420,7 @@ def calculate_centerline_by_pairing(
     使用識別點配對方法計算中心線
 
     流程:
-    1. 找出最近鄰端點配對
+    1. 找出投影方向配對（確定 A/B 端方向）
     2. 計算配對的中點
     3. 連接中點形成中心線
     4. 驗證中心線與原線段平行（防呆機制）
@@ -330,7 +433,7 @@ def calculate_centerline_by_pairing(
     Returns:
         (start_point, end_point, length, pairing_info)
     """
-    # Step 1: 找出最近鄰配對
+    # Step 1: 找出投影方向配對
     pairing = find_nearest_endpoint_pairing(seg1, seg2)
 
     # Step 2: 計算配對中點
@@ -1055,5 +1158,160 @@ def merge_overlapping_centerlines(
     for cl in centerlines:
         if cl.id not in processed:
             result.append(cl)
+
+    return result
+
+
+def merge_adjacent_collinear_centerlines(
+    centerlines: List[CenterlineSegment],
+    distance_tolerance: float = 5.0,
+    angle_tolerance: float = 2.0,
+    gap_tolerance: float = 50.0
+) -> List[CenterlineSegment]:
+    """
+    合併相鄰且共線的中心線片段（最終後處理步驟）
+
+    當同圖層、同牆厚、同方向的中心線端點接近時，合併為一條連續線。
+    適用於：
+    - 斷斷續續的牆體產生的多段中心線
+    - 交叉切斷後應重新連接的片段
+
+    Args:
+        centerlines: 中心線列表
+        distance_tolerance: 共線垂直距離容差 (mm)
+        angle_tolerance: 角度容差 (度)
+        gap_tolerance: 端點間距容差 (mm)，預設 50mm
+
+    Returns:
+        合併後的中心線列表
+    """
+    if len(centerlines) <= 1:
+        return centerlines
+
+    # 按 (layer, wall_thickness) 分組
+    groups_key: Dict[str, List[CenterlineSegment]] = {}
+    for cl in centerlines:
+        key = f"{cl.layer}|{cl.wall_thickness}"
+        if key not in groups_key:
+            groups_key[key] = []
+        groups_key[key].append(cl)
+
+    result: List[CenterlineSegment] = []
+
+    for key, group_cls in groups_key.items():
+        if len(group_cls) <= 1:
+            result.extend(group_cls)
+            continue
+
+        # 使用 Union-Find 對共線且相鄰的中心線分組
+        uf = UnionFind()
+
+        for i in range(len(group_cls)):
+            cl1 = group_cls[i]
+            for j in range(i + 1, len(group_cls)):
+                cl2 = group_cls[j]
+
+                # 1. 檢查平行性
+                line1 = LineSegment(cl1.start, cl1.end)
+                line2 = LineSegment(cl2.start, cl2.end)
+                if not are_lines_parallel(line1, line2, angle_tolerance):
+                    continue
+
+                # 2. 檢查共線性（垂直距離小）
+                dist = perpendicular_distance_averaged(line1, line2)
+                if dist is None or dist > distance_tolerance:
+                    continue
+
+                # 3. 檢查端點接近（任一端點對之間距離小於 gap_tolerance）
+                endpoints_close = False
+                for ep1 in [cl1.start, cl1.end]:
+                    for ep2 in [cl2.start, cl2.end]:
+                        if point_distance(ep1, ep2) <= gap_tolerance:
+                            endpoints_close = True
+                            break
+                    if endpoints_close:
+                        break
+
+                if not endpoints_close:
+                    continue
+
+                # 滿足所有條件，合併
+                uf.union(cl1.id, cl2.id)
+
+        # 取得合併群組
+        raw_groups = uf.get_groups()
+        merged_ids: set = set()
+
+        for root, member_ids in raw_groups.items():
+            if len(member_ids) < 2:
+                continue
+
+            # 取得群組內的中心線
+            group_members = [cl for cl in group_cls if cl.id in member_ids]
+            if len(group_members) < 2:
+                continue
+
+            for cl in group_members:
+                merged_ids.add(cl.id)
+
+            # 選擇最長的中心線作為參考方向
+            ref_cl = max(group_members, key=lambda c: c.length)
+            ref_line = LineSegment(ref_cl.start, ref_cl.end)
+            ref_vec = ref_line.direction_vector()
+            ref_len = ref_vec.length()
+            if ref_len < 1e-10:
+                result.extend(group_members)
+                continue
+
+            ref_dir = Vector2D(ref_vec.x / ref_len, ref_vec.y / ref_len)
+
+            # 投影所有端點到參考方向，取極值
+            t_values = []
+            for cl in group_members:
+                for ep in [cl.start, cl.end]:
+                    dx = ep[0] - ref_cl.start[0]
+                    dy = ep[1] - ref_cl.start[1]
+                    t = dx * ref_dir.x + dy * ref_dir.y
+                    t_values.append(t)
+
+            t_min = min(t_values)
+            t_max = max(t_values)
+
+            merged_start = (
+                ref_cl.start[0] + t_min * ref_dir.x,
+                ref_cl.start[1] + t_min * ref_dir.y
+            )
+            merged_end = (
+                ref_cl.start[0] + t_max * ref_dir.x,
+                ref_cl.start[1] + t_max * ref_dir.y
+            )
+            merged_length = point_distance(merged_start, merged_end)
+
+            if merged_length < 1.0:
+                result.extend(group_members)
+                continue
+
+            # 建立合併後的中心線（保留第一條的 source_pair）
+            merged_cl = CenterlineSegment(
+                id=ref_cl.id,
+                source_pair=ref_cl.source_pair,
+                layer=ref_cl.layer,
+                wall_thickness=ref_cl.wall_thickness,
+                start=merged_start,
+                end=merged_end,
+                length=merged_length,
+                is_broken=False,
+                parent_id=None
+            )
+            result.append(merged_cl)
+
+            total_before = sum(cl.length for cl in group_members)
+            print(f"[merge_adjacent] 合併 {len(group_members)} 條中心線: "
+                  f"合併前總長 {total_before:.1f}, 合併後 {merged_length:.1f}")
+
+        # 加入未被合併的中心線
+        for cl in group_cls:
+            if cl.id not in merged_ids:
+                result.append(cl)
 
     return result

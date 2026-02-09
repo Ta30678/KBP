@@ -746,7 +746,8 @@ def test_centerline_by_pairing():
     print(f"  中心線: {start2} -> {end2}, 長度={length2:.2f}")
     print(f"  配對: {pairing2}")
 
-    # M1 = (250, 75), M2 = (1750, 75)
+    # 中點配對法：M1 = midpoint(seg3.start, seg4.start) = (250, 75)
+    #             M2 = midpoint(seg3.end, seg4.end) = (1750, 75)
     # 中心線長度 = 1500
     assert abs(length2 - 1500) < 1, f"預期長度 1500，實際 {length2}"
 
@@ -833,7 +834,7 @@ def test_compare_old_vs_new_method():
     length_diff = abs(new_length - old_length)
     print(f"\n長度差異: {length_diff:.2f}mm ({length_diff/old_length*100:.1f}%)")
 
-    # 舊方法: 長度 = 2000 (較長線段)
+    # 舊方法: 長度 = 2000 (較長線段偏移)
     # 新方法: 長度 = 1500 (兩中點間距離)
     assert abs(old_length - 2000) < 1, f"舊方法長度應為 2000，實際 {old_length}"
     assert abs(new_length - 1500) < 1, f"新方法長度應為 1500，實際 {new_length}"

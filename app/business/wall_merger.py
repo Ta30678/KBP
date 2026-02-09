@@ -31,6 +31,7 @@ from app.business.geometry_utils import (
     apply_centerline_breaks,
     detect_collinear_centerlines,
     merge_overlapping_centerlines,
+    merge_adjacent_collinear_centerlines,
     centerline_segments_to_dict,
     centerline_nodes_to_dict,
     # 小精靈停止邏輯
@@ -957,6 +958,17 @@ class CenterlineCalculator:
         
         print(f"  最終節點數量: {len(all_nodes)}")
 
+        # 步驟 7c: 合併相鄰共線中心線（最終後處理）
+        print(f"[DEBUG] 步驟 7c: 合併相鄰共線中心線")
+        print(f"  合併前中心線數量: {len(centerlines)}")
+        centerlines = merge_adjacent_collinear_centerlines(
+            centerlines,
+            distance_tolerance=5.0,
+            angle_tolerance=2.0,
+            gap_tolerance=50.0
+        )
+        print(f"  合併後中心線數量: {len(centerlines)}")
+
         # 統計按厚度分組
         by_thickness: Dict[float, dict] = {}
         for cl in centerlines:
@@ -1227,30 +1239,63 @@ class CenterlineCalculator:
 
         # 步驟 1: 偵測平行牆對（多厚度）
         report_progress('偵測平行牆配對...', 2)
-        
-        # 根據 INSUNITS 直接決定單位縮放比例（優化：不再嘗試 3 種單位）
+
+        # 根據 INSUNITS 決定單位縮放比例
         # INSUNITS: 0=未指定, 4=mm, 5=cm, 6=m
         insunits_to_scale = {
-            0: 1.0,    # 未指定，預設為 mm
             4: 1.0,    # mm
             5: 0.1,    # cm -> mm 轉換
             6: 0.001,  # m -> mm 轉換
             1: 25.4,   # 英寸 -> mm
             2: 304.8,  # 英尺 -> mm
         }
-        unit_scale = insunits_to_scale.get(insunits, 1.0)
-        
-        print(f"開始偵測平行牆... 線段數: {len(formatted_segments)}, INSUNITS={insunits}, scale={unit_scale}")
 
-        parallel_pairs = find_parallel_pairs_multi_thickness(
-            formatted_segments,
-            custom_thickness=None,
-            custom_tolerance=1.0,
-            angle_tolerance=1.0,
-            min_overlap=10.0,
-            unit_scale=unit_scale
-        )
-        
+        if insunits != 0 and insunits in insunits_to_scale:
+            # INSUNITS 已明確指定，直接使用對應的縮放比例
+            unit_scale = insunits_to_scale[insunits]
+            print(f"開始偵測平行牆... 線段數: {len(formatted_segments)}, INSUNITS={insunits}, scale={unit_scale}")
+
+            parallel_pairs = find_parallel_pairs_multi_thickness(
+                formatted_segments,
+                custom_thickness=None,
+                custom_tolerance=1.0,
+                angle_tolerance=1.0,
+                min_overlap=10.0,
+                unit_scale=unit_scale
+            )
+        else:
+            # INSUNITS=0 或未知：自動偵測單位
+            # 嘗試 mm, cm, m 三種縮放比例，選擇配對數最多的
+            candidate_scales = [
+                (1.0, 'mm'),
+                (0.1, 'cm'),
+                (0.001, 'm'),
+            ]
+            best_pairs = []
+            best_scale = 1.0
+            best_scale_name = 'mm'
+
+            print(f"INSUNITS={insunits}（未指定），自動偵測單位... 線段數: {len(formatted_segments)}")
+
+            for scale, name in candidate_scales:
+                pairs = find_parallel_pairs_multi_thickness(
+                    formatted_segments,
+                    custom_thickness=None,
+                    custom_tolerance=1.0,
+                    angle_tolerance=1.0,
+                    min_overlap=10.0,
+                    unit_scale=scale
+                )
+                print(f"  嘗試 {name} (scale={scale}): 找到 {len(pairs)} 組配對")
+                if len(pairs) > len(best_pairs):
+                    best_pairs = pairs
+                    best_scale = scale
+                    best_scale_name = name
+
+            parallel_pairs = best_pairs
+            unit_scale = best_scale
+            print(f"  → 自動選擇: {best_scale_name} (scale={best_scale})")
+
         print(f"找到 {len(parallel_pairs)} 組平行牆配對")
 
 
@@ -1391,6 +1436,18 @@ class CenterlineCalculator:
         all_nodes = filter_orphan_nodes(all_nodes, centerlines, tolerance=0.0001)
         
         print(f"  最終節點數量: {len(all_nodes)}")
+
+        # 步驟 5.8: 合併相鄰共線中心線（最終後處理）
+        # 將同圖層、同方向、端點接近的中心線片段合併為一條連續線
+        print(f"[DEBUG] 步驟 5.8: 合併相鄰共線中心線")
+        print(f"  合併前中心線數量: {len(centerlines)}")
+        centerlines = merge_adjacent_collinear_centerlines(
+            centerlines,
+            distance_tolerance=5.0,
+            angle_tolerance=2.0,
+            gap_tolerance=50.0
+        )
+        print(f"  合併後中心線數量: {len(centerlines)}")
 
         # 步驟 6: 按圖層統計
         report_progress('彙整統計結果...', 8)

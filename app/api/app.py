@@ -8,6 +8,7 @@ from werkzeug.utils import secure_filename
 import os
 import sys
 import json
+import re
 
 # Add project root to Python path
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
@@ -18,6 +19,7 @@ from app.input.dxf_parser import DXFParser
 
 from app.business.wall_merger import WallMerger, CenterlineCalculator, parallel_groups_to_dict
 from app.business.geometry_utils import find_collinear_groups_by_layer, merge_collinear_chain, LineSegment
+from app.input.e2k_parser import E2KParser
 
 # Load configuration
 config_path = os.path.join(project_root, 'config', 'config.json')
@@ -66,6 +68,25 @@ centerline_calculator = CenterlineCalculator(db)
 
 # 統計計算進度追蹤 (project_id -> progress_info)
 stats_progress = {}
+
+# E2K 結構圖 session 儲存 (e2k_id -> {'parser': E2KParser, 'filename': str})
+e2k_sessions = {}
+e2k_id_counter = 0
+
+@app.errorhandler(500)
+def handle_500_error(e):
+    import traceback
+    # 取得原始異常（如果有的話）
+    original = getattr(e, 'original_exception', None) or e
+    error_msg = str(original)
+    tb = traceback.format_exception(type(original), original, original.__traceback__)
+    tb_str = ''.join(tb)
+    print(f"[500 ERROR] {error_msg}", flush=True)
+    print(f"[500 TRACEBACK]\n{tb_str}", flush=True)
+    return jsonify({
+        'success': False,
+        'error': f'伺服器內部錯誤: {error_msg}'
+    }), 500
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
@@ -174,23 +195,26 @@ def parse_local_dxf():
         return jsonify({"success": False, "error": "請提供檔案路徑"}), 400
     
     # 清理路徑（移除首尾空格和引號）
+    original_filepath = filepath
     filepath = filepath.strip().strip('"').strip("'")
     
-    # 處理反斜線（Windows 路徑）
-    filepath = filepath.replace('\\', '/')
+    # 移除 Unicode 雙向控制字元（從 Windows 檔案總管複製時可能包含）
+    # 這些不可見字元包括：U+202A (LRE), U+202B (RLE), U+202C (PDF), U+202D (LRO), U+202E (RLO)
+    filepath = re.sub(r'[\u202A-\u202E\u200E\u200F\u061C]', '', filepath)
     
+    # 正規化路徑（自動處理 Windows/Unix 路徑分隔符，支援中文路徑）
+    filepath = os.path.normpath(filepath)
+    
+    # 除錯輸出
+    if original_filepath != filepath:
+        print(f"[parse-local] 原始路徑: {repr(original_filepath)}")
+        print(f"[parse-local] 清理後路徑: {repr(filepath)}")
     print(f"[parse-local] 收到路徑: {filepath}")
     
     # 檢查檔案是否存在
     if not os.path.exists(filepath):
-        # 嘗試使用 Windows 反斜線格式
-        alt_path = filepath.replace('/', '\\')
-        if os.path.exists(alt_path):
-            filepath = alt_path
-            print(f"[parse-local] 使用替代路徑: {filepath}")
-        else:
-            print(f"[parse-local] 檔案不存在: {filepath}")
-            return jsonify({"success": False, "error": f"檔案不存在: {filepath}"}), 400
+        print(f"[parse-local] 檔案不存在: {filepath}")
+        return jsonify({"success": False, "error": f"檔案不存在: {filepath}"}), 400
     
     # 檢查副檔名（使用 os.path.splitext 更可靠）
     _, ext = os.path.splitext(filepath)
@@ -1682,8 +1706,10 @@ def calculate_objects(project_id):
     except Exception as e:
         import traceback
         error_msg = f'計算物件時發生錯誤: {str(e)}'
-        print(f"[calculate_objects] 錯誤: {error_msg}")
+        print(f"[calculate_objects] 錯誤: {error_msg}", flush=True)
         traceback.print_exc()
+        sys.stdout.flush()
+        sys.stderr.flush()
         return jsonify({
             'success': False,
             'error': error_msg
@@ -2051,6 +2077,94 @@ def export_csv(project_id):
     )
 
 
+# ==================== E2K 結構圖 API ====================
+
+@app.route('/api/upload-e2k', methods=['POST'])
+def upload_e2k():
+    """上傳並解析 E2K 結構檔案"""
+    global e2k_id_counter
+
+    if 'file' not in request.files:
+        return jsonify({"success": False, "error": "沒有選擇檔案"}), 400
+
+    file = request.files['file']
+    if file.filename == '':
+        return jsonify({"success": False, "error": "沒有選擇檔案"}), 400
+
+    ext = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else ''
+    if ext not in ('e2k',):
+        return jsonify({"success": False, "error": "不支援的檔案格式，請上傳 .e2k 檔案"}), 400
+
+    filename = secure_filename(file.filename)
+    filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+    file.save(filepath)
+
+    try:
+        parser = E2KParser(filepath)
+        parser.parse()
+
+        e2k_id_counter += 1
+        e2k_id = str(e2k_id_counter)
+        e2k_sessions[e2k_id] = {
+            'parser': parser,
+            'filename': file.filename
+        }
+
+        return jsonify({
+            "success": True,
+            "data": {
+                "e2k_id": e2k_id,
+                "filename": file.filename,
+                "stories": parser.get_stories(),
+                "grids": parser.get_grids()
+            }
+        })
+    except Exception as e:
+        return jsonify({"success": False, "error": f"E2K 解析失敗: {str(e)}"}), 500
+
+
+@app.route('/api/e2k/<e2k_id>/stories', methods=['GET'])
+def get_e2k_stories(e2k_id):
+    """取得 E2K 樓層列表"""
+    session = e2k_sessions.get(e2k_id)
+    if not session:
+        return jsonify({"success": False, "error": "E2K session 不存在"}), 404
+
+    return jsonify({
+        "success": True,
+        "data": {
+            "stories": session['parser'].get_stories()
+        }
+    })
+
+
+@app.route('/api/e2k/<e2k_id>/elements', methods=['GET'])
+def get_e2k_elements(e2k_id):
+    """取得指定樓層的梁柱軸線資料"""
+    session = e2k_sessions.get(e2k_id)
+    if not session:
+        return jsonify({"success": False, "error": "E2K session 不存在"}), 404
+
+    story = request.args.get('story')
+    if not story:
+        return jsonify({"success": False, "error": "請指定樓層名稱 (story 參數)"}), 400
+
+    elements = session['parser'].get_elements_for_story(story)
+    return jsonify({
+        "success": True,
+        "data": elements
+    })
+
+
+@app.route('/api/e2k/<e2k_id>', methods=['DELETE'])
+def delete_e2k(e2k_id):
+    """移除 E2K session"""
+    if e2k_id in e2k_sessions:
+        del e2k_sessions[e2k_id]
+        return jsonify({"success": True, "data": {"message": "E2K session 已移除"}})
+    return jsonify({"success": False, "error": "E2K session 不存在"}), 404
+
+
 if __name__ == '__main__':
     print("\n" + "=" * 80)
     print("Wall Quantity Calculator API Server")
@@ -2104,6 +2218,11 @@ if __name__ == '__main__':
     print("    GET  /api/floors/<id>/summary               - 取得樓層統計")
     print("    GET  /api/projects/<id>/hierarchy-summary   - 取得完整分棟分樓層統計")
     print("    GET  /api/projects/<id>/export/csv          - 匯出 CSV")
+    print("\n  E2K 結構圖:")
+    print("    POST /api/upload-e2k                        - 上傳並解析 E2K 結構檔案")
+    print("    GET  /api/e2k/<id>/stories                  - 取得 E2K 樓層列表")
+    print("    GET  /api/e2k/<id>/elements?story=          - 取得指定樓層梁柱軸線")
+    print("    DELETE /api/e2k/<id>                        - 移除 E2K session")
     print("=" * 80 + "\n")
 
     app.run(

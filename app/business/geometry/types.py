@@ -68,6 +68,8 @@ def centerline_segments_to_dict(centerlines: List[CenterlineSegment]) -> List[di
         d = {
             'id': cl.id,
             'source_pair': cl.source_pair,
+            'source_segment_1_id': cl.source_pair[0] if cl.source_pair else 0,
+            'source_segment_2_id': cl.source_pair[1] if cl.source_pair else 0,
             'layer': cl.layer,
             'wall_thickness': cl.wall_thickness,
             'start_x': cl.start[0],
