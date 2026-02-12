@@ -1607,6 +1607,7 @@ def calculate_objects(project_id):
         auto_break = data.get('auto_break', True)
         merge_overlaps = data.get('merge_overlaps', True)
         frontend_insunits = data.get('insunits')
+        assigned_type_map_raw = data.get('assigned_type_map') or {}
 
         if not segment_ids:
             return jsonify({
@@ -1618,6 +1619,16 @@ def calculate_objects(project_id):
         project = db.get_project(project_id)
         db_insunits = project.get('insunits', 0) if project else 0
         insunits = frontend_insunits if frontend_insunits is not None else db_insunits
+        assigned_type_map = {}
+        if isinstance(assigned_type_map_raw, dict):
+            for segment_id_text, type_name in assigned_type_map_raw.items():
+                try:
+                    segment_id = int(segment_id_text)
+                except (TypeError, ValueError):
+                    continue
+                normalized_name = str(type_name).strip() if type_name is not None else ''
+                if normalized_name:
+                    assigned_type_map[segment_id] = normalized_name
 
         print(f"[calculate_objects] 收到請求: project_id={project_id}, segment_ids 數量={len(segment_ids)}")
 
@@ -1666,6 +1677,67 @@ def calculate_objects(project_id):
             centerlines = result.get('centerlines', [])
             uncovered = result.get('uncovered_segments', [])
             summary = result.get('summary', {})
+            by_layer = result.get('by_layer', [])
+
+            def _to_int(value):
+                try:
+                    return int(value)
+                except (TypeError, ValueError):
+                    return None
+
+            def _resolve_assigned_type_name(source_1_id, source_2_id):
+                seg1_id = _to_int(source_1_id)
+                seg2_id = _to_int(source_2_id)
+                name1 = assigned_type_map.get(seg1_id) if seg1_id is not None else None
+                name2 = assigned_type_map.get(seg2_id) if seg2_id is not None else None
+                if name1 and name2:
+                    return name1
+                return name1 or name2 or None
+
+            def _build_by_layer_summary(centerline_rows, uncovered_rows):
+                grouped = {}
+                for cl in centerline_rows or []:
+                    layer_name = cl.get('layer') or '未知'
+                    if layer_name not in grouped:
+                        grouped[layer_name] = {
+                            'layer': layer_name,
+                            'centerline_count': 0,
+                            'centerline_length': 0,
+                            'uncovered_count': 0,
+                            'uncovered_length': 0
+                        }
+                    grouped[layer_name]['centerline_count'] += 1
+                    grouped[layer_name]['centerline_length'] += float(cl.get('length') or 0)
+                for seg in uncovered_rows or []:
+                    layer_name = seg.get('layer') or seg.get('dxf_layer') or '未知'
+                    if layer_name not in grouped:
+                        grouped[layer_name] = {
+                            'layer': layer_name,
+                            'centerline_count': 0,
+                            'centerline_length': 0,
+                            'uncovered_count': 0,
+                            'uncovered_length': 0
+                        }
+                    grouped[layer_name]['uncovered_count'] += 1
+                    grouped[layer_name]['uncovered_length'] += float(seg.get('length') or 0)
+                return list(grouped.values())
+
+            if assigned_type_map:
+                for cl in centerlines:
+                    assigned_name = _resolve_assigned_type_name(
+                        cl.get('source_segment_1_id'),
+                        cl.get('source_segment_2_id')
+                    )
+                    if assigned_name:
+                        cl['layer'] = assigned_name
+                for seg in uncovered:
+                    seg_id = _to_int(seg.get('id'))
+                    if seg_id is None:
+                        seg_id = _to_int(seg.get('segment_id'))
+                    assigned_name = assigned_type_map.get(seg_id) if seg_id is not None else None
+                    if assigned_name:
+                        seg['layer'] = assigned_name
+                by_layer = _build_by_layer_summary(centerlines, uncovered)
 
             batch_record_id = db.save_calculation_batch(
                 project_id=project_id,
@@ -1690,7 +1762,7 @@ def calculate_objects(project_id):
                 'centerlines': centerlines,
                 'uncovered_segments': uncovered,
                 'nodes': result.get('nodes', []),
-                'by_layer': result.get('by_layer', []),
+                'by_layer': by_layer,
                 'message': f'計算完成，已儲存 {len(centerlines)} 條中心線'
             })
 

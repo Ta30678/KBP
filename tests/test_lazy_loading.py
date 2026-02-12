@@ -31,7 +31,7 @@ def test_lazy_loading_flow():
     print("=" * 80)
 
     # 使用測試資料庫
-    test_db_path = "test_lazy_loading.db"
+    test_db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_lazy_loading.db")
     if os.path.exists(test_db_path):
         os.remove(test_db_path)
         print(f"[清理] 刪除舊的測試資料庫: {test_db_path}")

@@ -31,8 +31,8 @@ python tests/test_centerline.py        # Centerline calculation
 python tests/test_api.py              # API endpoints
 python tests/test_database.py         # Database operations
 
-# Generate test DXF file
-python create_test_dxf.py
+# DXF analysis utility
+python tools/analyze_dxf.py <filepath>
 ```
 
 ## Configuration
@@ -199,6 +199,24 @@ from app.business.geometry.spatial_index import GridIndex
 ```
 
 Legacy imports from `geometry_utils` still work (re-exported) but prefer specific module imports.
+
+## Project Directory Layout
+
+```
+KBJ/
+├── run.py                  # Flask entry point
+├── requirements.txt        # Python dependencies
+├── CLAUDE.md               # This file
+├── app/                    # Application source code (layered architecture)
+├── static/                 # Frontend SPA (index.html, styles.css)
+├── config/                 # config.json (external configuration)
+├── tests/                  # All test files (pytest + integration/performance)
+├── tools/                  # Standalone utilities (analyze_dxf.py)
+├── docs/                   # Documentation (migration notes, optimization summaries)
+├── cache/                  # DXF parse cache (auto-generated .pkl files)
+├── uploads/                # User-uploaded DXF/E2K files
+└── skills-main/            # Unrelated to this project
+```
 
 ## Important Notes
 

@@ -221,7 +221,7 @@ def test_integration_with_database():
     from app.business.wall_merger import WallMerger
 
     # 使用測試資料庫
-    test_db_path = os.path.join(os.getcwd(), "test_collinear.db")
+    test_db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_collinear.db")
 
     # 清除舊的測試資料庫
     if os.path.exists(test_db_path):
@@ -310,7 +310,7 @@ def test_calculate_net_length():
     from app.business.wall_merger import WallMerger
 
     # 使用測試資料庫
-    test_db_path = os.path.join(os.getcwd(), "test_net_length.db")
+    test_db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_net_length.db")
 
     # 清除舊的測試資料庫
     if os.path.exists(test_db_path):

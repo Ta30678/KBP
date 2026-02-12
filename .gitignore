@@ -38,6 +38,14 @@ uploads/
 *.sqlite3
 nul
 
+# Server runtime logs
+server_log.txt
+server_err.txt
+test_results.txt
+
+# DXF parse cache
+cache/*.pkl
+
 # Environment variables
 .env
 .env.local

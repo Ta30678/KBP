@@ -8,7 +8,7 @@ import sys
 import time
 
 # 確保可以導入 app 模組
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.input.dxf_stream_parser import DXFStreamParser
 

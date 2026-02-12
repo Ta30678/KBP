@@ -862,8 +862,16 @@
       e2kVisible: true,
       e2kFilename: null,
       e2kCorrectionFactor: 1.0, // E2K 座標校正因子（自動計算，用於對齊 DXF 與 E2K 座標系統）
-      e2kOffsetX: 0, // E2K 座標偏移量 X（DXF 座標空間）
-      e2kOffsetY: 0, // E2K 座標偏移量 Y（DXF 座標空間）
+      e2kOffsetX: 0, // E2K 座標偏移量 X（DXF 座標空間）— 保留向下相容
+      e2kOffsetY: 0, // E2K 座標偏移量 Y（DXF 座標空間）— 保留向下相容
+
+      // ========== E2K 多樓層顯示與拖曳 ==========
+      e2kAllStoryElements: {},     // { storyName: { beams: [], columns: [], grids: [] } }
+      e2kStoryOffsets: {},          // { storyName: { dx: number, dy: number } } — 各樓層世界座標偏移
+      e2kSelectedStories: new Set(), // 已選取的樓層名稱集合
+      e2kDragState: null,           // { isDragging, startWorldX, startWorldY, storyOffsetSnapshots }
+      e2kHoveredStory: null,        // 滑鼠懸停的樓層名稱
+      _ctrlBoxSelect: false,        // 標記：目前框選為 E2K 模式
 
       // ========== 效能優化新增狀態 ==========
       viewport: { minX: 0, minY: 0, maxX: 0, maxY: 0 }, // 當前視埠範圍(世界座標)
@@ -1888,10 +1896,48 @@
         state.e2kStories = data.stories;
         state.e2kGrids = data.grids;
         state.e2kFilename = data.filename;
+        state.e2kAllStoryElements = {};
+        state.e2kStoryOffsets = {};
+        state.e2kSelectedStories = new Set();
+        state.e2kDragState = null;
+        state.e2kHoveredStory = null;
 
         // 更新 UI
         document.getElementById('e2kControlPanel').style.display = 'block';
         document.getElementById('e2kFilenameDisplay').textContent = data.filename;
+
+        // 平行載入所有樓層元素
+        const loadPromises = data.stories.map(s =>
+          fetch(`/api/e2k/${data.e2k_id}/elements?story=${encodeURIComponent(s.name)}`)
+            .then(r => r.json())
+            .then(result => {
+              if (result.success) {
+                state.e2kAllStoryElements[s.name] = {
+                  beams: result.data.beams || [],
+                  columns: result.data.columns || [],
+                  grids: result.data.grids || []
+                };
+              }
+            })
+        );
+        await Promise.all(loadPromises);
+
+        // 向下相容：將第一個樓層的資料也放到舊的 state 中
+        if (data.stories.length > 0) {
+          const firstStory = data.stories[0].name;
+          const firstData = state.e2kAllStoryElements[firstStory];
+          if (firstData) {
+            state.e2kBeams = firstData.beams;
+            state.e2kColumns = firstData.columns;
+            state.e2kSelectedStory = firstStory;
+          }
+        }
+
+        // 計算校正因子（僅縮放，不含偏移）
+        computeE2kCorrectionFactorScaleOnly();
+
+        // 計算初始佈局：所有樓層排列在 (0,0) 左側
+        computeE2kInitialLayout();
 
         // 填充樓層選擇器
         const select = document.getElementById('e2kStorySelect');
@@ -1899,14 +1945,23 @@
         data.stories.forEach(s => {
           const opt = document.createElement('option');
           opt.value = s.name;
-          opt.textContent = `${s.name} (H=${s.height}m)`;
+          const storyData = state.e2kAllStoryElements[s.name];
+          const beamCount = storyData ? storyData.beams.length : 0;
+          const colCount = storyData ? storyData.columns.length : 0;
+          opt.textContent = `${s.name} (H=${s.height}m, 梁:${beamCount}, 柱:${colCount})`;
           select.appendChild(opt);
         });
 
-        // 自動載入第一個樓層
+        // 更新資訊顯示
         if (data.stories.length > 0) {
-          await loadE2kStoryElements(data.stories[0].name);
+          const firstData = state.e2kAllStoryElements[data.stories[0].name];
+          if (firstData) {
+            document.getElementById('e2kInfo').textContent =
+              `共 ${data.stories.length} 個樓層 | 梁: ${firstData.beams.length} | 柱: ${firstData.columns.length} | 軸線: ${state.e2kGrids.length}`;
+          }
         }
+
+        scheduleRender();
       } catch (err) {
         alert('E2K 上傳錯誤: ' + err.message);
       }
@@ -1915,34 +1970,18 @@
       e.target.value = '';
     }
 
-    async function loadE2kStoryElements(storyName) {
-      if (!state.e2kId) return;
-
-      try {
-        const res = await fetch(`/api/e2k/${state.e2kId}/elements?story=${encodeURIComponent(storyName)}`);
-        const result = await res.json();
-
-        if (!result.success) {
-          console.error('E2K 載入樓層失敗:', result.error);
-          return;
-        }
-
-        state.e2kSelectedStory = storyName;
-        state.e2kBeams = result.data.beams;
-        state.e2kColumns = result.data.columns;
-        state.e2kGrids = result.data.grids;
-
-        // 重新計算 E2K 校正因子（E2K 資料更新後需要重新計算）
-        computeE2kCorrectionFactor();
-
-        // 更新資訊顯示
+    function loadE2kStoryElements(storyName) {
+      // 資料已在 handleE2kFileSelect 中全部載入，此處僅更新側邊欄顯示
+      state.e2kSelectedStory = storyName;
+      const storyData = state.e2kAllStoryElements[storyName];
+      if (storyData) {
+        // 向下相容
+        state.e2kBeams = storyData.beams;
+        state.e2kColumns = storyData.columns;
         document.getElementById('e2kInfo').textContent =
-          `梁: ${state.e2kBeams.length} | 柱: ${state.e2kColumns.length} | 軸線: ${state.e2kGrids.length}`;
-
-        scheduleRender();
-      } catch (err) {
-        console.error('E2K 樓層載入錯誤:', err);
+          `${storyName} | 梁: ${storyData.beams.length} | 柱: ${storyData.columns.length} | 軸線: ${(storyData.grids || state.e2kGrids).length}`;
       }
+      scheduleRender();
     }
 
     async function removeE2k() {
@@ -1965,6 +2004,11 @@
       state.e2kCorrectionFactor = 1.0;
       state.e2kOffsetX = 0;
       state.e2kOffsetY = 0;
+      state.e2kAllStoryElements = {};
+      state.e2kStoryOffsets = {};
+      state.e2kSelectedStories = new Set();
+      state.e2kDragState = null;
+      state.e2kHoveredStory = null;
 
       document.getElementById('e2kControlPanel').style.display = 'none';
       document.getElementById('e2kVisibleToggle').checked = true;
@@ -4100,6 +4144,24 @@
       const visited = new Set();
       const paths = [];
 
+      const getCLColor = (cl) => {
+        const sourcePairIds = getSourcePairIds(cl);
+        if (sourcePairIds) {
+          const seg1 = findSegmentByIdLoose(sourcePairIds[0]);
+          const seg2 = findSegmentByIdLoose(sourcePairIds[1]);
+          const sourceSeg = seg1 || seg2;
+          if (sourceSeg && typeof getSegmentDisplayColor === "function") {
+            return getSegmentDisplayColor(sourceSeg);
+          }
+        }
+
+        if (cl.layer && state.layerColors && state.layerColors[cl.layer]) {
+          return state.layerColors[cl.layer];
+        }
+
+        return getThicknessColor(cl.wall_thickness);
+      };
+
       for (let i = 0; i < centerlines.length; i++) {
         if (visited.has(i)) continue;
 
@@ -4109,7 +4171,7 @@
             [firstCL.start_x, firstCL.start_y],
             [firstCL.end_x, firstCL.end_y],
           ],
-          color: getThicknessColor(firstCL.wall_thickness),
+          color: getCLColor(firstCL),
           thickness: firstCL.wall_thickness,
           centerlineIds: [i],
         };
@@ -4282,8 +4344,8 @@
         // 1. 高亮原始牆壁 (Source Segments)
         const sourcePairIds = getSourcePairIds(cl);
         if (sourcePairIds) {
-          const seg1 = state.allSegments.find((s) => s.id === sourcePairIds[0]);
-          const seg2 = state.allSegments.find((s) => s.id === sourcePairIds[1]);
+          const seg1 = findSegmentByIdLoose(sourcePairIds[0]);
+          const seg2 = findSegmentByIdLoose(sourcePairIds[1]);
 
           [seg1, seg2].forEach((seg) => {
             if (seg) {
@@ -5403,11 +5465,11 @@
           const spIds = getSourcePairIds(hoveredCL);
           let sourceInfo = '';
           if (spIds) {
-            const seg1 = state.allSegments.find((s) => s.id === spIds[0]);
-            const seg2 = state.allSegments.find((s) => s.id === spIds[1]);
+            const seg1 = findSegmentByIdLoose(spIds[0]);
+            const seg2 = findSegmentByIdLoose(spIds[1]);
             if (seg1 && seg2) {
-              const ln1 = seg1.layer || '未知';
-              const ln2 = seg2.layer || '未知';
+              const ln1 = getSegmentDisplayName(seg1) || seg1.layer || '未知';
+              const ln2 = getSegmentDisplayName(seg2) || seg2.layer || '未知';
               sourceInfo = ln1 === ln2
                 ? `<div>來源牆段: ${ln1} (2條)</div>`
                 : `<div>來源牆段: ${ln1}, ${ln2}</div>`;
@@ -5593,6 +5655,15 @@
       const dx = px - xx;
       const dy = py - yy;
       return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    function findSegmentByIdLoose(segmentId) {
+      if (segmentId === undefined || segmentId === null) return null;
+      const normalizedId = String(segmentId);
+      return (
+        (state.allSegments || []).find((s) => String(s.id) === normalizedId) ||
+        null
+      );
     }
 
     // 從中心線物件取得來源線段 ID 配對（處理兩種資料格式）
@@ -6464,8 +6535,18 @@
         return;
       }
 
-      // 1. 收集選取線段的 ID
+      // 1. 收集選取線段的 ID 與指派類型映射
       const selectedIds = state.selectedSegments.map((seg) => seg.id);
+      const assignedTypeMap = {};
+      state.selectedSegments.forEach((seg) => {
+        const typeName =
+          typeof seg.customTypeName === "string"
+            ? seg.customTypeName.trim()
+            : "";
+        if (typeName) {
+          assignedTypeMap[String(seg.id)] = typeName;
+        }
+      });
       console.log(
         `[calculateObjects] 選取了 ${selectedIds.length} 條線段`,
       );
@@ -6515,14 +6596,15 @@
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              segment_ids: selectedIds,
-              auto_break: true,
-              merge_overlaps: true,
-              insunits: state.insunits,
-            }),
-          },
-        );
+              body: JSON.stringify({
+                segment_ids: selectedIds,
+                auto_break: true,
+                merge_overlaps: true,
+                insunits: state.insunits,
+                assigned_type_map: assignedTypeMap,
+              }),
+            },
+          );
 
         console.log(
           "[calculateObjects] HTTP 狀態:",

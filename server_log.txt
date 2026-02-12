@@ -1,6 +1,0 @@
-[Config] MAX_CONTENT_LENGTH: 500 MB
-[Config] UPLOAD_FOLDER: C:\Users\qazxs\OneDrive\圖片\桌面\KBJ\uploads
-[OK] 已連接資料庫: C:\Users\qazxs\OneDrive\圖片\桌面\KBJ\wall_calculator.db
-[OK] 資料表結構已建立
- * Serving Flask app 'app.api.app'
- * Debug mode: off

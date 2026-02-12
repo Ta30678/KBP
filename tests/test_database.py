@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.data.database import DatabaseManager
 
 # 清除舊資料庫重新開始
-db_file = "test_wall_calculator.db"
+db_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_wall_calculator.db")
 if os.path.exists(db_file):
     os.remove(db_file)
     print(f"[OK] 已清除舊資料庫: {db_file}")

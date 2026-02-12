@@ -55,6 +55,9 @@ class E2KParser:
 
     def __init__(self, filepath: str):
         self.filepath = filepath
+        self.force_unit: str = 'UNKNOWN'
+        self.length_unit: str = 'M'
+        self.length_to_meters: float = 1.0
         self.stories: List[E2KStory] = []
         self.points: Dict[str, Tuple[float, float]] = {}  # {name: (x, y)}
         self.line_connectivities: Dict[str, dict] = {}     # {name: {type, pt1, pt2}}
@@ -68,6 +71,7 @@ class E2KParser:
         with open(self.filepath, 'r', encoding='utf-8', errors='replace') as f:
             content = f.read()
 
+        self._parse_controls(content)
         self._parse_stories(content)
         self._parse_points(content)
         self._parse_connectivities(content)
@@ -81,6 +85,57 @@ class E2KParser:
         pattern = re.escape(header) + r'\s*\n(.*?)(?=\n\s*\$|\Z)'
         match = re.search(pattern, content, re.DOTALL)
         return match.group(1) if match else ''
+
+    def _parse_controls(self, content: str):
+        """Parse $ CONTROLS block and normalize E2K units."""
+        section = self._get_section(content, '$ CONTROLS')
+        if not section:
+            return
+
+        # E2K format: UNITS "FORCE_UNIT" "LENGTH_UNIT"
+        match = re.search(
+            r'UNITS\s+"([^"]+)"\s+"([^"]+)"',
+            section,
+            re.IGNORECASE
+        )
+        if not match:
+            return
+
+        self.force_unit = match.group(1).strip().upper()
+
+        raw_length_unit = match.group(2).strip().upper()
+        unit_aliases = {
+            'METER': 'M',
+            'METERS': 'M',
+            'MTR': 'M',
+            'MTRS': 'M',
+            'MILLIMETER': 'MM',
+            'MILLIMETERS': 'MM',
+            'CENTIMETER': 'CM',
+            'CENTIMETERS': 'CM',
+            'FEET': 'FT',
+            'FOOT': 'FT',
+            'INCH': 'IN',
+            'INCHES': 'IN',
+        }
+        normalized_length_unit = unit_aliases.get(raw_length_unit, raw_length_unit)
+
+        unit_to_meter_map = {
+            'M': 1.0,
+            'CM': 0.01,
+            'MM': 0.001,
+            'KM': 1000.0,
+            'IN': 0.0254,
+            'FT': 0.3048,
+            'YD': 0.9144,
+        }
+
+        self.length_unit = normalized_length_unit
+        self.length_to_meters = unit_to_meter_map.get(normalized_length_unit, 1.0)
+
+    def _to_meters(self, value: float) -> float:
+        """Convert E2K length value to meters."""
+        return value * self.length_to_meters
 
     def _parse_stories(self, content: str):
         """解析樓層資訊 - $ STORIES - IN SEQUENCE FROM TOP"""
@@ -97,7 +152,7 @@ class E2KParser:
         raw_stories = []
         for match in story_pattern.finditer(section):
             name = match.group(1)
-            height = float(match.group(2))
+            height = self._to_meters(float(match.group(2)))
             raw_stories.append((name, height))
 
         # 計算標高（從頂部往下累積）
@@ -123,8 +178,8 @@ class E2KParser:
 
         for match in point_pattern.finditer(section):
             name = match.group(1)
-            x = float(match.group(2))
-            y = float(match.group(3))
+            x = self._to_meters(float(match.group(2)))
+            y = self._to_meters(float(match.group(3)))
             self.points[name] = (x, y)
 
     def _parse_connectivities(self, content: str):
@@ -209,8 +264,8 @@ class E2KParser:
 
         for match in frame_pattern.finditer(section):
             name = match.group(1)
-            depth = float(match.group(2))
-            breadth = float(match.group(3))
+            depth = self._to_meters(float(match.group(2)))
+            breadth = self._to_meters(float(match.group(3)))
             self.frame_sections[name] = {
                 'depth': depth,
                 'breadth': breadth
@@ -231,7 +286,7 @@ class E2KParser:
         for match in grid_pattern1.finditer(section):
             label = match.group(1)
             direction = match.group(2).upper()
-            coordinate = float(match.group(3))
+            coordinate = self._to_meters(float(match.group(3)))
             self.grids.append(E2KGrid(
                 label=label,
                 direction=direction,
@@ -249,7 +304,7 @@ class E2KParser:
             for match in grid_pattern2.finditer(section):
                 label = match.group(1)
                 direction = match.group(2).upper()
-                coordinate = float(match.group(3))
+                coordinate = self._to_meters(float(match.group(3)))
                 self.grids.append(E2KGrid(
                     label=label,
                     direction=direction,
@@ -267,6 +322,17 @@ class E2KParser:
         if not self._parsed:
             self.parse()
         return [asdict(g) for g in self.grids]
+
+    def get_unit_info(self) -> dict:
+        """Return parsed E2K unit metadata."""
+        if not self._parsed:
+            self.parse()
+
+        return {
+            'force_unit': self.force_unit,
+            'length_unit': self.length_unit,
+            'length_to_meters': self.length_to_meters,
+        }
 
     def get_elements_for_story(self, story_name: str) -> dict:
         """返回指定樓層的梁、柱、軸線"""

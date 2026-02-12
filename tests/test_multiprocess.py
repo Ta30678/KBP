@@ -5,7 +5,7 @@ import sys
 import shutil
 
 # Add project root to path
-project_root = os.path.dirname(os.path.abspath(__file__))
+project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, project_root)
 
 from app.input.dxf_parser import DXFParser
@@ -13,7 +13,7 @@ from app.input.multiprocess_processor import MultiprocessLayerCoordinator
 from app.data.database import DatabaseManager
 from app.input.dxf_stream_parser.indexer import DXFEntityIndexer
 
-DB_PATH = "test_multiprocess.db"
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_multiprocess.db")
 
 def setup_db():
     if os.path.exists(DB_PATH):
