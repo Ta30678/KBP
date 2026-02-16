@@ -197,10 +197,10 @@ class ParallelLayerProcessor:
                         progress_callback(completed_layers, total_layers, 
                                         f"已完成: {layer} ({len(segments)} 條)")
                     
-                    print(f"  ✓ {layer}: {len(segments):,} 條線段")
-                    
+                    print(f"  [OK] {layer}: {len(segments):,} 條線段")
+
                 except Exception as e:
-                    print(f"  ✗ {layer}: 處理失敗 - {e}")
+                    print(f"  [FAIL] {layer}: 處理失敗 - {e}")
         
         # 處理 INSERT 實體
         insert_segments = self._process_inserts_for_layers(layers)

@@ -2,6 +2,7 @@
 Wall Merger - 平行牆偵測與群組管理
 處理重疊物件偵測和平行線配對
 """
+import builtins
 from typing import List, Dict, Optional
 from dataclasses import asdict
 
@@ -49,6 +50,18 @@ from app.business.geometry_utils import (
 
 # 座標精度設定：預設 2 位小數 (相容舊版，新版由 INSUNITS 決定)
 DEFAULT_COORDINATE_PRECISION = 2  # 小數位數
+
+
+def safe_print(*args, **kwargs):
+    """Best-effort print for verbose calculation diagnostics."""
+    try:
+        builtins.print(*args, **kwargs)
+    except (BrokenPipeError, OSError, ValueError, UnicodeError):
+        pass
+
+
+# Keep existing debug print calls while preventing logging failures from breaking APIs.
+print = safe_print
 
 
 def round_coordinate(value: float, insunits: int = 0) -> float:

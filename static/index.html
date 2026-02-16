@@ -126,6 +126,17 @@
 </head>
 
 <body class="dark-mode">
+  <!-- SVG Liquid Glass Filter (iOS 26 style) -->
+  <svg width="0" height="0" style="position:fixed;left:-9999px;top:-9999px">
+    <defs>
+      <filter id="liquid_glass_filter" x="0%" y="0%" width="100%" height="100%" filterUnits="objectBoundingBox">
+        <feTurbulence type="fractalNoise" baseFrequency="0.003" numOctaves="2" seed="7" result="noise"/>
+        <feGaussianBlur in="noise" stdDeviation="1.2" result="map"/>
+        <feDisplacementMap in="SourceGraphic" in2="map" scale="110" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </defs>
+  </svg>
+
   <!-- 載入動畫 -->
   <div class="loading-overlay" id="loading">
     <div class="spinner"></div>
@@ -188,48 +199,31 @@
           </div>
           <span class="sidebar-logo-text">質量計算</span>
         </div>
-        <div class="tab-switch">
-          <button class="tab-btn active" data-tab="layers">圖層</button>
-          <button class="tab-btn" data-tab="stats">統計</button>
         </div>
-      </div>
 
-      <!-- 側邊欄內容 -->
-      <div class="sidebar-content">
-        <!-- 圖層面板 -->
-        <div class="tab-panel active" id="layersPanel">
+      <!-- 側邊欄內容 (simplified: upload + file info + results) -->
+      <div class="sidebar-content" style="overflow-y: auto; overflow-x: hidden;">
           <div class="sidebar-actions">
             <div class="upload-btn-group">
               <button class="btn btn-primary" id="uploadBtn">
-                <span class="btn-icon">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <polyline points="17 8 12 3 7 8" />
-                    <line x1="12" y1="3" x2="12" y2="15" />
-                  </svg>
-                </span>
-                上傳 DXF
-              </button>
-              <button class="btn btn-outline" id="localPathBtn" title="適用於大型檔案 (90MB+)，繞過上傳限制">
-                <span class="btn-icon">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-                  </svg>
-                </span>
-                本地路徑
-              </button>
-            </div>
-            <button class="btn btn-secondary" id="manageLayersBtn" style="display: none">
               <span class="btn-icon">
                 <svg viewBox="0 0 24 24">
-                  <rect x="3" y="3" width="7" height="7" rx="1" />
-                  <rect x="14" y="3" width="7" height="7" rx="1" />
-                  <rect x="3" y="14" width="7" height="7" rx="1" />
-                  <rect x="14" y="14" width="7" height="7" rx="1" />
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
                 </svg>
               </span>
-              管理顯示圖層
+                上傳 DXF
             </button>
+              <button class="btn btn-outline" id="localPathBtn" title="適用於大型檔案 (90MB+)，繞過上傳限制">
+              <span class="btn-icon">
+                <svg viewBox="0 0 24 24">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                </svg>
+              </span>
+                本地路徑
+            </button>
+          </div>
             <div class="file-status" id="fileStatus">尚未選擇檔案</div>
             <button class="btn btn-secondary" id="uploadE2kBtn">
               <span class="btn-icon">
@@ -243,150 +237,7 @@
             </button>
           </div>
 
-          <!-- E2K 結構圖控制面板 -->
-          <div class="e2k-control-panel" id="e2kControlPanel" style="display: none">
-            <div class="e2k-header">
-              <span class="e2k-title">E2K 結構圖</span>
-              <button class="quick-btn" id="e2kRemoveBtn" title="移除 E2K">&#10005;</button>
-            </div>
-            <div class="e2k-filename" id="e2kFilenameDisplay"></div>
-            <div class="e2k-story-selector">
-              <label for="e2kStorySelect">樓層：</label>
-              <select id="e2kStorySelect"></select>
-            </div>
-            <div class="e2k-info" id="e2kInfo"></div>
-            <div class="e2k-toggle">
-              <label>
-                <input type="checkbox" id="e2kVisibleToggle" checked />
-                顯示結構圖
-              </label>
-            </div>
-          </div>
-
-          <div class="layer-management" id="layerManagement" style="display: none">
-            <span class="layer-count">
-              顯示 <strong id="layerCount">0</strong> 個圖層
-            </span>
-            <div class="quick-actions">
-              <button class="quick-btn" onclick="toggleAllLayersVisible(true)">
-                全顯示
-              </button>
-              <button class="quick-btn" onclick="toggleAllLayersVisible(false)">
-                全隱藏
-              </button>
-            </div>
-          </div>
-
-          <div class="search-box" id="layerSearchBox" style="display: none">
-            <input type="text" id="sidebarSearchInput" placeholder="搜尋圖層..." oninput="filterSidebarLayers()" />
-          </div>
-
-          <div class="layer-list" id="layerList">
-            <div class="empty-state">
-              <div class="empty-state-icon">
-                <svg viewBox="0 0 24 24" width="32" height="32" stroke="var(--text-muted)" fill="none"
-                  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                  <polyline points="14 2 14 8 20 8" />
-                </svg>
-              </div>
-              <div class="empty-state-text">請先上傳 DXF 檔案</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 統計面板 -->
-        <div class="tab-panel" id="statsPanel">
           <div class="stats-content">
-            <!-- 檔案資訊區 -->
-            <div class="stats-section">
-              <div class="stats-section-title">檔案資訊</div>
-              <div class="stats-card">
-                <div class="stats-row">
-                  <span class="stats-label">檔案名稱</span>
-                  <span class="stats-value" id="fileName">-</span>
-                </div>
-                <!-- 單位選擇器（手動覆蓋 INSUNITS） -->
-                <div class="stats-row" style="margin-top: 8px">
-                  <span class="stats-label">繪圖單位</span>
-                  <select id="unitSelector" class="unit-selector" onchange="handleUnitChange()">
-                    <option value="auto">自動偵測</option>
-                    <option value="4">毫米 (mm)</option>
-                    <option value="5">公分 (cm)</option>
-                    <option value="6">公尺 (m)</option>
-                    <option value="1">英吋 (in)</option>
-                    <option value="2">英尺 (ft)</option>
-                  </select>
-                </div>
-                <div class="stats-row" style="margin-top: 4px">
-                  <span class="stats-label" style="font-size: 11px; color: var(--text-muted)">
-                    DXF 偵測：<span id="detectedUnitDisplay">-</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 圖層計算設定 -->
-            <div class="stats-section">
-              <button class="btn btn-secondary btn-block" id="layerCalcSettingsBtn" style="display: none">
-                <span class="btn-icon">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                    <polyline points="14 2 14 8 20 8" />
-                    <line x1="16" y1="13" x2="8" y2="13" />
-                    <line x1="16" y1="17" x2="8" y2="17" />
-                    <polyline points="10 9 9 9 8 9" />
-                  </svg>
-                </span>
-                圖層計算設定
-              </button>
-            </div>
-
-            <!-- 統計操作區 -->
-            <div class="stats-section">
-              <div class="stats-section-title">計算與統計</div>
-
-              <!-- 計算物件按鈕（新增） -->
-              <button class="btn btn-secondary btn-block" id="calculateObjectsBtn" style="margin-bottom: 8px"
-                title="計算選取物件的中心線，結果會儲存到資料庫供後續統計使用">
-                <span class="btn-icon">
-                  <svg viewBox="0 0 24 24">
-                    <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2" />
-                    <path
-                      d="M12 2v4m0 12v4m10-10h-4M6 12H2m15.07-7.07l-2.83 2.83m-8.48 8.48l-2.83 2.83m0-14.14l2.83 2.83m8.48 8.48l2.83 2.83"
-                      stroke="currentColor" stroke-width="2" fill="none" />
-                  </svg>
-                </span>
-                計算物件
-              </button>
-
-              <!-- 統計按鈕 -->
-              <button class="btn btn-primary btn-block" id="calculateStatsBtn" style="margin-bottom: 12px"
-                title="統計框選範圍內的中心線（需先計算中心線）">
-                <span class="btn-icon">
-                  <svg viewBox="0 0 24 24">
-                    <line x1="18" y1="20" x2="18" y2="10" />
-                    <line x1="12" y1="20" x2="12" y2="4" />
-                    <line x1="6" y1="20" x2="6" y2="14" />
-                  </svg>
-                </span>
-                統計選取
-              </button>
-              <!-- 統計進度條 -->
-              <div id="statsProgressContainer" style="display: none; margin-bottom: 12px">
-                <div class="apple-progress-header">
-                  <span id="statsProgressStep" class="apple-progress-step">準備中...</span>
-                  <span id="statsProgressPercent" class="apple-progress-percent">0%</span>
-                </div>
-                <div class="apple-progress-track">
-                  <div id="statsProgressBar" class="apple-progress-fill" style="width: 0%"></div>
-                </div>
-              </div>
-              <div id="currentSelectionInfo" class="selection-info">
-                尚未選取物件
-              </div>
-            </div>
-
             <!-- 已儲存的統計結果列表 -->
             <div class="stats-section stats-section--flex">
               <div class="stats-section-title stats-section-title--with-count">
@@ -401,7 +252,42 @@
               </div>
             </div>
           </div>
-        </div>
+
+          <!-- Hidden elements for JS backward compatibility -->
+          <div style="display:none">
+            <button id="manageLayersBtn"></button>
+            <button id="layerCalcSettingsBtn"></button>
+            <button id="calculateObjectsBtn"></button>
+            <button id="calculateStatsBtn"></button>
+            <button id="undoActionBtn"></button>
+            <button id="redoActionBtn"></button>
+            <div id="layerManagement"><strong id="layerCount">0</strong></div>
+            <div id="layerSearchBox"><input id="sidebarSearchInput" /></div>
+            <div id="layerList"></div>
+            <div id="e2kControlPanel">
+              <button id="e2kRemoveBtn"></button>
+              <div id="e2kFilenameDisplay"></div>
+              <select id="e2kStorySelect"></select>
+              <div id="e2kInfo"></div>
+              <input type="checkbox" id="e2kVisibleToggle" checked />
+            </div>
+            <span id="fileName">-</span>
+            <select id="unitSelector" onchange="handleUnitChange()">
+              <option value="auto">自動偵測</option>
+              <option value="4">毫米 (mm)</option>
+              <option value="5">公分 (cm)</option>
+              <option value="6">公尺 (m)</option>
+              <option value="1">英吋 (in)</option>
+              <option value="2">英尺 (ft)</option>
+            </select>
+            <span id="detectedUnitDisplay">-</span>
+            <div id="statsProgressContainer">
+              <span id="statsProgressStep"></span>
+              <span id="statsProgressPercent"></span>
+              <div id="statsProgressBar"></div>
+            </div>
+            <div id="currentSelectionInfo"></div>
+          </div>
       </div>
     </aside>
 
@@ -413,41 +299,19 @@
           <span class="toolbar-title" id="canvasTitle">結構平面圖</span>
           <span class="toolbar-info" id="infoText">等待上傳 DXF 檔案...</span>
         </div>
-        <div class="toolbar-tools">
-          <button class="tool-btn" id="toggleCenterlinesBtn" title="顯示/隱藏中心線"
-            onclick="toggleCenterlinesFromToolbar()" style="font-size: 16px; opacity: 0.4; position: relative;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="4 2"/>
-            </svg>
-          </button>
-          <button class="tool-btn" id="toggleIdPointsBtn" title="顯示/隱藏識別點"
-            onclick="toggleIdPointsFromToolbar()" style="font-size: 16px; opacity: 0.4; position: relative;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="7" y="7" width="10" height="10" transform="rotate(45 12 12)"/>
-            </svg>
-          </button>
-          <div class="theme-switch-wrapper" title="切換暗黑/明亮模式 (按 D 鍵切換)">
-            <label class="theme-switch">
-              <input type="checkbox" id="darkModeSwitch" onchange="toggleDarkMode()" checked />
-              <span class="slider">
-                <span class="circle">
-                  <span class="craters"></span>
-                </span>
-                <span class="star star-1"></span>
-                <span class="star star-2"></span>
-                <span class="star star-3"></span>
-                <span class="cloud cloud-1"></span>
-                <span class="cloud cloud-2"></span>
-              </span>
-            </label>
-          </div>
+        <!-- Tool buttons moved to macOS dock -->
+        <!-- Hidden elements for keyboard shortcut (D key) compatibility -->
+        <div style="display:none">
+          <input type="checkbox" id="darkModeSwitch" checked />
+          <button id="toggleCenterlinesBtn"></button>
+          <button id="toggleIdPointsBtn"></button>
         </div>
       </div>
 
       <!-- 畫布區域 -->
       <div class="canvas-wrapper" id="canvasContainer">
         <canvas id="mainCanvas"></canvas>
-      </div>
+  </div>
 
       <!-- 狀態列 -->
       <div class="statusbar">
@@ -455,6 +319,132 @@
         <span id="statusRight">座標: 0, 0 | 縮放: 100%</span>
       </div>
     </main>
+  </div>
+
+  <!-- macOS-Style Dock (Liquid Glass) -->
+  <div class="dock-trigger"></div>
+  <div class="dock-container" id="dockContainer">
+    <div class="dock" id="dock">
+      <!-- 1. Dark/Light Mode -->
+      <div class="dock-item" id="dockThemeToggle" data-tooltip="明亮/黑暗模式">
+        <div class="dock-icon dock-icon--theme">
+          <svg id="dockThemeIcon" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4.5" />
+            <path d="M12 2.75V4.75M12 19.25V21.25M4.75 12H2.75M21.25 12H19.25M5.74 5.74L7.16 7.16M16.84 16.84L18.26 18.26M5.74 18.26L7.16 16.84M16.84 7.16L18.26 5.74" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- 2. E2K Toggle (hidden until upload) -->
+      <div class="dock-item" id="dockE2kToggle" style="display:none" data-tooltip="E2K 結構圖">
+        <div class="dock-icon dock-icon--e2k">
+          <svg viewBox="0 0 24 24">
+            <rect x="4.5" y="4.5" width="15" height="15" rx="3" />
+            <path d="M9.5 4.5V19.5M14.5 4.5V19.5M4.5 9.5H19.5M4.5 14.5H19.5" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- 3. Layer Management -->
+      <div class="dock-item" id="dockLayerManage" style="display:none" data-tooltip="圖層管理">
+        <div class="dock-icon dock-icon--layers">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 4L4 8.25L12 12.5L20 8.25L12 4Z" />
+            <path d="M4 12.75L12 17L20 12.75" />
+            <path d="M4 16.75L12 21L20 16.75" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Separator 1 -->
+      <div class="dock-separator"></div>
+
+      <!-- 4. Layer Calc Settings -->
+      <div class="dock-item" id="dockCalcSettings" style="display:none" data-tooltip="圖層計算設定">
+        <div class="dock-icon dock-icon--settings">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 6H20M4 12H20M4 18H20" />
+            <circle cx="9" cy="6" r="2.2" fill="rgba(255,255,255,0.42)" />
+            <circle cx="15" cy="12" r="2.2" fill="rgba(255,255,255,0.42)" />
+            <circle cx="11" cy="18" r="2.2" fill="rgba(255,255,255,0.42)" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- 5. Centerline Toggle -->
+      <div class="dock-item" id="dockCenterlines" data-tooltip="顯示中心線">
+        <div class="dock-icon dock-icon--centerlines">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 8H21" stroke-dasharray="2.4 2.4" />
+            <path d="M3 12H7M10 12H14M17 12H21" />
+            <path d="M3 16H21" stroke-dasharray="2.4 2.4" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- 6. ID Points Toggle -->
+      <div class="dock-item" id="dockIdPoints" data-tooltip="顯示識別點">
+        <div class="dock-icon dock-icon--idpoints">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 4L20 12L12 20L4 12Z" />
+            <circle cx="12" cy="12" r="2.3" fill="rgba(255,255,255,0.9)" stroke="rgba(255,255,255,0.95)" stroke-width="1.3" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Separator 2 -->
+      <div class="dock-separator"></div>
+
+      <!-- 7. Calculate -->
+      <div class="dock-item" id="dockCalculate" data-tooltip="計算物件">
+        <div class="dock-icon dock-icon--calculate">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="7" />
+            <path d="M12 3V6M12 18V21M3 12H6M18 12H21" />
+            <circle cx="12" cy="12" r="2.1" fill="rgba(255,255,255,0.9)" stroke="rgba(255,255,255,0.95)" stroke-width="1.2" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- 8. Statistics -->
+      <div class="dock-item" id="dockStats" data-tooltip="統計選取">
+        <div class="dock-icon dock-icon--stats">
+          <svg viewBox="0 0 24 24">
+            <rect x="5" y="12.5" width="3.5" height="6.5" rx="1.2" fill="rgba(255,255,255,0.34)" />
+            <rect x="10.25" y="9" width="3.5" height="10" rx="1.2" fill="rgba(255,255,255,0.34)" />
+            <rect x="15.5" y="5.5" width="3.5" height="13.5" rx="1.2" fill="rgba(255,255,255,0.34)" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="dock-item" id="dockUndo" data-tooltip="上一步 (Ctrl+Z)">
+        <div class="dock-icon dock-icon--history">
+          <svg viewBox="0 0 24 24">
+            <path d="M9 14L4 9l5-5" />
+            <path d="M4 9h10a6 6 0 0 1 0 12h-2" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="dock-item" id="dockRedo" data-tooltip="下一步 (Ctrl+Y)">
+        <div class="dock-icon dock-icon--history">
+          <svg viewBox="0 0 24 24">
+            <path d="M15 14l5-5-5-5" />
+            <path d="M20 9H10a6 6 0 0 0 0 12h2" />
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dock Floating Info (progress/selection) -->
+  <div class="dock-float-info" id="dockFloatInfo">
+    <div class="dock-float-text" id="dockFloatText"></div>
+    <div class="dock-float-progress" id="dockFloatProgress" style="display:none">
+      <div class="dock-float-progress-track">
+        <div class="dock-float-progress-fill" id="dockFloatProgressFill"></div>
+      </div>
+    </div>
   </div>
 
   <!-- 隱藏的檔案輸入 -->
@@ -793,7 +783,7 @@
       panY: 0,
       isDragging: false,
       dragStart: { x: 0, y: 0 },
-      showGrid: true,
+      showGrid: false,
       structureModalMode: "building", // 'building' or 'floor'
       // 新增：滑鼠中鍵拖曳平移狀態
       isMiddleMousePanning: false,
@@ -830,6 +820,10 @@
       savedStats: [], // 已儲存的統計結果陣列
       pendingStats: null, // 待儲存的統計結果（暫存）
       statsIdCounter: 0, // 統計結果 ID 計數器
+      actionHistory: [], // 可回復操作（上一步）
+      actionFuture: [], // 可重做操作（下一步）
+      maxActionHistory: 30, // 最多保留操作筆數
+      isApplyingActionHistory: false, // 避免還原時重複寫入歷史
       // 新增：自定義類型功能
       customTypes: [], // 使用者定義的類型陣列 [{ id, name, color }]
       customTypeIdCounter: 0, // 類型 ID 計數器
@@ -1633,8 +1627,10 @@
     function init() {
       resizeCanvas();
       setupEventListeners();
+      initDock();
       render();
       loadDefaultCategories();
+      updateUndoRedoButtons();
     }
 
     function resizeCanvas() {
@@ -1796,6 +1792,20 @@
         });
       }
 
+      const undoActionBtn = document.getElementById("undoActionBtn");
+      if (undoActionBtn) {
+        undoActionBtn.addEventListener("click", () => {
+          undoTrackableAction();
+        });
+      }
+
+      const redoActionBtn = document.getElementById("redoActionBtn");
+      if (redoActionBtn) {
+        redoActionBtn.addEventListener("click", () => {
+          redoTrackableAction();
+        });
+      }
+
       // Canvas 事件
       canvas.addEventListener("mousedown", handleMouseDown);
       document.addEventListener("mousemove", handleMouseMove);
@@ -1905,6 +1915,7 @@
         // 更新 UI
         document.getElementById('e2kControlPanel').style.display = 'block';
         document.getElementById('e2kFilenameDisplay').textContent = data.filename;
+        showDockE2kToggle();
 
         // 平行載入所有樓層元素
         const loadPromises = data.stories.map(s =>
@@ -1922,9 +1933,10 @@
         );
         await Promise.all(loadPromises);
 
-        // 向下相容：將第一個樓層的資料也放到舊的 state 中
+        // 向下相容：將預設樓層的資料也放到舊的 state 中（預設取最底層）
+        const storyRenderOrder = getE2kStoryRenderOrder();
         if (data.stories.length > 0) {
-          const firstStory = data.stories[0].name;
+          const firstStory = storyRenderOrder[0] || data.stories[0].name;
           const firstData = state.e2kAllStoryElements[firstStory];
           if (firstData) {
             state.e2kBeams = firstData.beams;
@@ -1933,16 +1945,16 @@
           }
         }
 
-        // 計算校正因子（僅縮放，不含偏移）
-        computeE2kCorrectionFactorScaleOnly();
-
-        // 計算初始佈局：所有樓層排列在 (0,0) 左側
-        computeE2kInitialLayout();
+        // 重新計算 E2K 佈局（固定倍率 + 多樓層左側堆疊）
+        computeE2kCorrectionFactor();
 
         // 填充樓層選擇器
         const select = document.getElementById('e2kStorySelect');
         select.innerHTML = '';
-        data.stories.forEach(s => {
+        const storiesForUi = [...data.stories].sort(
+          (a, b) => (Number(a.elevation) || 0) - (Number(b.elevation) || 0),
+        );
+        storiesForUi.forEach(s => {
           const opt = document.createElement('option');
           opt.value = s.name;
           const storyData = state.e2kAllStoryElements[s.name];
@@ -1951,6 +1963,9 @@
           opt.textContent = `${s.name} (H=${s.height}m, 梁:${beamCount}, 柱:${colCount})`;
           select.appendChild(opt);
         });
+        if (state.e2kSelectedStory) {
+          select.value = state.e2kSelectedStory;
+        }
 
         // 更新資訊顯示
         if (data.stories.length > 0) {
@@ -1961,7 +1976,7 @@
           }
         }
 
-        scheduleRender();
+        zoomFit();
       } catch (err) {
         alert('E2K 上傳錯誤: ' + err.message);
       }
@@ -1973,6 +1988,11 @@
     function loadE2kStoryElements(storyName) {
       // 資料已在 handleE2kFileSelect 中全部載入，此處僅更新側邊欄顯示
       state.e2kSelectedStory = storyName;
+      const selectedOffset = state.e2kStoryOffsets[storyName];
+      if (selectedOffset) {
+        state.e2kOffsetX = selectedOffset.dx;
+        state.e2kOffsetY = selectedOffset.dy;
+      }
       const storyData = state.e2kAllStoryElements[storyName];
       if (storyData) {
         // 向下相容
@@ -2012,6 +2032,7 @@
 
       document.getElementById('e2kControlPanel').style.display = 'none';
       document.getElementById('e2kVisibleToggle').checked = true;
+      hideDockE2kToggle();
       scheduleRender();
     }
 
@@ -2029,129 +2050,178 @@
       };
     }
 
-    /**
-     * 計算 E2K 座標校正因子
-     * 比較 DXF 與 E2K 的邊界框範圍，自動偵測座標比例差異
-     * 例如：DXF 座標 0~30000 (mm) vs E2K 座標 0~30 (m) → 校正因子 = 1000
-     */
-    function computeE2kCorrectionFactor() {
-      // 需要同時有 DXF 線段和 E2K 資料才能計算
-      if (!state.allSegments || state.allSegments.length === 0 ||
-        (!state.e2kBeams.length && !state.e2kColumns.length && !state.e2kGrids.length)) {
-        state.e2kCorrectionFactor = 1.0;
-        return;
-      }
+    function getE2kStoryRenderOrder() {
+      const storyMetaByName = new Map(
+        state.e2kStories.map((story, index) => [
+          story.name,
+          { elevation: Number(story.elevation) || 0, index },
+        ]),
+      );
 
-      const scale = getCoordinateScale(state.insunits);
+      return Object.keys(state.e2kAllStoryElements).sort((storyA, storyB) => {
+        const metaA = storyMetaByName.get(storyA);
+        const metaB = storyMetaByName.get(storyB);
+        const elevationA = metaA ? metaA.elevation : 0;
+        const elevationB = metaB ? metaB.elevation : 0;
 
-      // 計算 DXF 邊界框範圍
-      let dxfMinX = Infinity, dxfMaxX = -Infinity;
-      let dxfMinY = Infinity, dxfMaxY = -Infinity;
-      state.allSegments.forEach(seg => {
-        dxfMinX = Math.min(dxfMinX, seg.startX, seg.endX);
-        dxfMaxX = Math.max(dxfMaxX, seg.startX, seg.endX);
-        dxfMinY = Math.min(dxfMinY, seg.startY, seg.endY);
-        dxfMaxY = Math.max(dxfMaxY, seg.startY, seg.endY);
-      });
-      const dxfExtentX = (dxfMaxX - dxfMinX) * scale;
-      const dxfExtentY = (dxfMaxY - dxfMinY) * scale;
-      const dxfExtent = Math.max(dxfExtentX, dxfExtentY);
-
-      // 計算 E2K 邊界框範圍（公尺）
-      let e2kMinX = Infinity, e2kMaxX = -Infinity;
-      let e2kMinY = Infinity, e2kMaxY = -Infinity;
-      state.e2kBeams.forEach(beam => {
-        e2kMinX = Math.min(e2kMinX, beam.start_x, beam.end_x);
-        e2kMaxX = Math.max(e2kMaxX, beam.start_x, beam.end_x);
-        e2kMinY = Math.min(e2kMinY, beam.start_y, beam.end_y);
-        e2kMaxY = Math.max(e2kMaxY, beam.start_y, beam.end_y);
-      });
-      state.e2kColumns.forEach(col => {
-        e2kMinX = Math.min(e2kMinX, col.x);
-        e2kMaxX = Math.max(e2kMaxX, col.x);
-        e2kMinY = Math.min(e2kMinY, col.y);
-        e2kMaxY = Math.max(e2kMaxY, col.y);
-      });
-      state.e2kGrids.forEach(grid => {
-        if (grid.direction === 'X') {
-          e2kMinX = Math.min(e2kMinX, grid.coordinate);
-          e2kMaxX = Math.max(e2kMaxX, grid.coordinate);
-        } else {
-          e2kMinY = Math.min(e2kMinY, grid.coordinate);
-          e2kMaxY = Math.max(e2kMaxY, grid.coordinate);
+        // 由下往上：低樓層(較小 elevation)在前
+        if (elevationA !== elevationB) {
+          return elevationA - elevationB;
         }
-      });
-      const e2kExtent = Math.max(e2kMaxX - e2kMinX, e2kMaxY - e2kMinY);
-
-      if (e2kExtent <= 0 || dxfExtent <= 0) {
-        state.e2kCorrectionFactor = 1.0;
-        return;
-      }
-
-      // 計算校正因子：(DXF 範圍 × scale) / E2K 範圍
-      // 當座標系統匹配時 ≈ 1.0，不匹配時會是 10/100/1000 等
-      const rawFactor = dxfExtent / e2kExtent;
-
-      if (rawFactor > 0.1 && rawFactor < 10) {
-        // 座標系統基本匹配，不需要校正
-        state.e2kCorrectionFactor = 1.0;
-      } else {
-        // 座標比例差異大，取最接近的 10 的冪次作為校正因子
-        const log10 = Math.log10(rawFactor);
-        state.e2kCorrectionFactor = Math.pow(10, Math.round(log10));
-      }
-
-      // 計算位移偏移量：將 E2K 中心對齊到 DXF 中心
-      // e2kToScreen: (e2k * cf + offset) * zoom + panX
-      // DXF screen:  rawDxf * scale * zoom + panX
-      // 匹配條件: offset = dxfCenter * scale - e2kCenter * cf
-      const cf = state.e2kCorrectionFactor;
-      const dxfCenterX = (dxfMinX + dxfMaxX) / 2;
-      const dxfCenterY = (dxfMinY + dxfMaxY) / 2;
-      const e2kCenterX = (e2kMinX + e2kMaxX) / 2;
-      const e2kCenterY = (e2kMinY + e2kMaxY) / 2;
-      state.e2kOffsetX = dxfCenterX * scale - e2kCenterX * cf;
-      state.e2kOffsetY = dxfCenterY * scale - e2kCenterY * cf;
-
-      console.log('[computeE2kCorrectionFactor]', {
-        dxfExtent: dxfExtent.toFixed(2),
-        e2kExtent: e2kExtent.toFixed(2),
-        rawFactor: rawFactor.toFixed(4),
-        correctionFactor: state.e2kCorrectionFactor,
-        offsetX: state.e2kOffsetX.toFixed(1),
-        offsetY: state.e2kOffsetY.toFixed(1),
-        dxfCenter: [dxfCenterX.toFixed(1), dxfCenterY.toFixed(1)],
-        e2kCenter: [e2kCenterX.toFixed(2), e2kCenterY.toFixed(2)],
-        insunits: state.insunits,
-        scale: scale
+        if (metaA && metaB && metaA.index !== metaB.index) {
+          return metaA.index - metaB.index;
+        }
+        return storyA.localeCompare(storyB);
       });
     }
 
-    function drawE2kGrids() {
-      if (state.e2kGrids.length === 0) return;
+    function getStoryBounds(storyData) {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
 
-      ctx.save();
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
-      ctx.lineWidth = 0.5;
-      ctx.setLineDash([3, 5]);
-      ctx.font = '10px Inter, sans-serif';
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+      (storyData?.beams || []).forEach((beam) => {
+        minX = Math.min(minX, beam.start_x, beam.end_x);
+        maxX = Math.max(maxX, beam.start_x, beam.end_x);
+        minY = Math.min(minY, beam.start_y, beam.end_y);
+        maxY = Math.max(maxY, beam.start_y, beam.end_y);
+      });
+
+      (storyData?.columns || []).forEach((column) => {
+        minX = Math.min(minX, column.x);
+        maxX = Math.max(maxX, column.x);
+        minY = Math.min(minY, column.y);
+        maxY = Math.max(maxY, column.y);
+      });
+
+      if (!Number.isFinite(minX) || !Number.isFinite(minY) || !Number.isFinite(maxX) || !Number.isFinite(maxY)) {
+        (storyData?.grids || state.e2kGrids || []).forEach((grid) => {
+          if (grid.direction === "X") {
+            minX = Math.min(minX, grid.coordinate);
+            maxX = Math.max(maxX, grid.coordinate);
+          } else if (grid.direction === "Y") {
+            minY = Math.min(minY, grid.coordinate);
+            maxY = Math.max(maxY, grid.coordinate);
+          }
+        });
+      }
+
+      if (!Number.isFinite(minX) || !Number.isFinite(minY) || !Number.isFinite(maxX) || !Number.isFinite(maxY)) {
+        return null;
+      }
+
+      return {
+        minX,
+        minY,
+        maxX,
+        maxY,
+        width: maxX - minX,
+        height: maxY - minY,
+      };
+    }
+
+    function e2kToScreenForStory(xMeters, yMeters, storyName) {
+      const cf = state.e2kCorrectionFactor || 1.0;
+      const storyOffset = state.e2kStoryOffsets[storyName] || { dx: state.e2kOffsetX || 0, dy: state.e2kOffsetY || 0 };
+      return {
+        x: (xMeters * cf + storyOffset.dx) * state.zoom + state.panX,
+        y: canvas.height - ((yMeters * cf + storyOffset.dy) * state.zoom + state.panY)
+      };
+    }
+
+    function computeE2kInitialLayout() {
+      const storyOrder = getE2kStoryRenderOrder();
+      if (storyOrder.length === 0) {
+        state.e2kStoryOffsets = {};
+        state.e2kOffsetX = 0;
+        state.e2kOffsetY = 0;
+        return;
+      }
 
       const cf = state.e2kCorrectionFactor || 1.0;
-      const ox = state.e2kOffsetX || 0;
-      const oy = state.e2kOffsetY || 0;
-      state.e2kGrids.forEach(grid => {
-        if (grid.direction === 'X') {
-          // X 方向軸線 = 垂直線 (固定 X 座標)
-          const screenX = (grid.coordinate * cf + ox) * state.zoom + state.panX;
+      const targetRightX = -5.0; // 全部放在 x=0 左側
+      const storyBoundsMap = {};
+      let maxStoryHeight = 0;
+
+      storyOrder.forEach((storyName) => {
+        const bounds = getStoryBounds(state.e2kAllStoryElements[storyName]);
+        if (!bounds) return;
+        storyBoundsMap[storyName] = bounds;
+        maxStoryHeight = Math.max(maxStoryHeight, bounds.height * cf);
+      });
+
+      const verticalGap = Math.max(maxStoryHeight * 0.2, 2.0);
+      let currentBottomY = 0.0;
+      const nextOffsets = {};
+
+      storyOrder.forEach((storyName) => {
+        const bounds = storyBoundsMap[storyName];
+        if (!bounds) return;
+
+        const dx = targetRightX - bounds.maxX * cf;
+        const dy = currentBottomY - bounds.minY * cf;
+        nextOffsets[storyName] = { dx, dy };
+
+        const placedTopY = bounds.maxY * cf + dy;
+        currentBottomY = placedTopY + verticalGap;
+      });
+
+      state.e2kStoryOffsets = nextOffsets;
+
+      const activeStoryName =
+        (state.e2kSelectedStory && nextOffsets[state.e2kSelectedStory] && state.e2kSelectedStory) ||
+        storyOrder[0];
+      const activeOffset = nextOffsets[activeStoryName] || { dx: 0, dy: 0 };
+      state.e2kOffsetX = activeOffset.dx;
+      state.e2kOffsetY = activeOffset.dy;
+    }
+
+    /**
+     * 計算 E2K 位置參數
+     * - 校正因子固定 1.0（E2K 與 DXF 都以公尺顯示）
+     * - 所有樓層排列在 (0,0) 左側，由下往上且不重疊
+     */
+    function computeE2kCorrectionFactor() {
+      // 單樓層舊狀態回填到多樓層容器，避免歷史流程失效
+      if (
+        Object.keys(state.e2kAllStoryElements).length === 0 &&
+        (state.e2kBeams.length > 0 || state.e2kColumns.length > 0)
+      ) {
+        const fallbackStoryName = state.e2kSelectedStory || "E2K";
+        state.e2kAllStoryElements[fallbackStoryName] = {
+          beams: state.e2kBeams || [],
+          columns: state.e2kColumns || [],
+          grids: state.e2kGrids || [],
+        };
+      }
+
+      state.e2kCorrectionFactor = 1.0;
+      computeE2kInitialLayout();
+    }
+
+    function drawE2kGridsForStory(storyName, grids) {
+      if (!grids || grids.length === 0) return;
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+      ctx.lineWidth = 0.5;
+      ctx.setLineDash([3, 5]);
+      ctx.font = "10px Inter, sans-serif";
+      ctx.fillStyle = "rgba(148, 163, 184, 0.35)";
+
+      grids.forEach((grid) => {
+        if (grid.direction === "X") {
+          const point = e2kToScreenForStory(grid.coordinate, 0, storyName);
+          const screenX = point.x;
           ctx.beginPath();
           ctx.moveTo(screenX, 0);
           ctx.lineTo(screenX, canvas.height);
           ctx.stroke();
           ctx.fillText(grid.label, screenX + 4, 16);
-        } else {
-          // Y 方向軸線 = 水平線 (固定 Y 座標)
-          const screenY = canvas.height - ((grid.coordinate * cf + oy) * state.zoom + state.panY);
+        } else if (grid.direction === "Y") {
+          const point = e2kToScreenForStory(0, grid.coordinate, storyName);
+          const screenY = point.y;
           ctx.beginPath();
           ctx.moveTo(0, screenY);
           ctx.lineTo(canvas.width, screenY);
@@ -2163,24 +2233,28 @@
       ctx.restore();
     }
 
-    function drawE2kBeams() {
-      if (state.e2kBeams.length === 0) return;
+    function drawE2kGrids() {
+      const activeStoryName = state.e2kSelectedStory || getE2kStoryRenderOrder()[0];
+      if (!activeStoryName) return;
+      const activeStoryData = state.e2kAllStoryElements[activeStoryName];
+      drawE2kGridsForStory(activeStoryName, activeStoryData?.grids || state.e2kGrids);
+    }
+
+    function drawE2kBeamsForStory(storyName, beams) {
+      if (!beams || beams.length === 0) return;
 
       ctx.save();
-      ctx.fillStyle = 'rgba(150, 168, 190, 0.14)';
-      ctx.strokeStyle = 'rgba(130, 150, 175, 0.40)';
+      ctx.fillStyle = "rgba(150, 168, 190, 0.14)";
+      ctx.strokeStyle = "rgba(130, 150, 175, 0.40)";
       ctx.lineWidth = 1;
       ctx.setLineDash([]);
 
-      state.e2kBeams.forEach(beam => {
-        const p1 = e2kToScreen(beam.start_x, beam.start_y);
-        const p2 = e2kToScreen(beam.end_x, beam.end_y);
-
-        // 梁寬轉為螢幕像素（需乘以校正因子）
-        const cf = state.e2kCorrectionFactor || 1.0;
+      const cf = state.e2kCorrectionFactor || 1.0;
+      beams.forEach((beam) => {
+        const p1 = e2kToScreenForStory(beam.start_x, beam.start_y, storyName);
+        const p2 = e2kToScreenForStory(beam.end_x, beam.end_y, storyName);
         const widthPx = (beam.width || 0.3) * cf * state.zoom;
 
-        // 寬度太小時畫細線
         if (widthPx < 1.5) {
           ctx.beginPath();
           ctx.moveTo(p1.x, p1.y);
@@ -2189,7 +2263,6 @@
           return;
         }
 
-        // 計算梁方向向量與垂直向量
         const dx = p2.x - p1.x;
         const dy = p2.y - p1.y;
         const len = Math.sqrt(dx * dx + dy * dy);
@@ -2197,14 +2270,13 @@
 
         const nx = -dy / len;
         const ny = dx / len;
-        const hw = widthPx / 2;
+        const halfWidth = widthPx / 2;
 
-        // 沿梁軸方向繪製矩形
         ctx.beginPath();
-        ctx.moveTo(p1.x + nx * hw, p1.y + ny * hw);
-        ctx.lineTo(p2.x + nx * hw, p2.y + ny * hw);
-        ctx.lineTo(p2.x - nx * hw, p2.y - ny * hw);
-        ctx.lineTo(p1.x - nx * hw, p1.y - ny * hw);
+        ctx.moveTo(p1.x + nx * halfWidth, p1.y + ny * halfWidth);
+        ctx.lineTo(p2.x + nx * halfWidth, p2.y + ny * halfWidth);
+        ctx.lineTo(p2.x - nx * halfWidth, p2.y - ny * halfWidth);
+        ctx.lineTo(p1.x - nx * halfWidth, p1.y - ny * halfWidth);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
@@ -2213,21 +2285,27 @@
       ctx.restore();
     }
 
-    function drawE2kColumns() {
-      if (state.e2kColumns.length === 0) return;
+    function drawE2kBeams() {
+      const activeStoryName = state.e2kSelectedStory || getE2kStoryRenderOrder()[0];
+      if (!activeStoryName) return;
+      const activeStoryData = state.e2kAllStoryElements[activeStoryName];
+      drawE2kBeamsForStory(activeStoryName, activeStoryData?.beams || state.e2kBeams);
+    }
+
+    function drawE2kColumnsForStory(storyName, columns) {
+      if (!columns || columns.length === 0) return;
 
       ctx.save();
-      ctx.fillStyle = 'rgba(150, 168, 190, 0.22)';
-      ctx.strokeStyle = 'rgba(130, 150, 175, 0.50)';
+      ctx.fillStyle = "rgba(150, 168, 190, 0.22)";
+      ctx.strokeStyle = "rgba(130, 150, 175, 0.50)";
       ctx.lineWidth = 1;
       ctx.setLineDash([]);
 
       const cf = state.e2kCorrectionFactor || 1.0;
-      state.e2kColumns.forEach(col => {
-        const center = e2kToScreen(col.x, col.y);
-        // 斷面尺寸轉為螢幕像素（需乘以校正因子）
-        const halfW = (col.breadth / 2) * cf * state.zoom;
-        const halfH = (col.depth / 2) * cf * state.zoom;
+      columns.forEach((column) => {
+        const center = e2kToScreenForStory(column.x, column.y, storyName);
+        const halfW = (column.breadth / 2) * cf * state.zoom;
+        const halfH = (column.depth / 2) * cf * state.zoom;
         if (halfW < 0.5 && halfH < 0.5) return;
 
         ctx.fillRect(center.x - halfW, center.y - halfH, halfW * 2, halfH * 2);
@@ -2237,11 +2315,46 @@
       ctx.restore();
     }
 
+    function drawE2kColumns() {
+      const activeStoryName = state.e2kSelectedStory || getE2kStoryRenderOrder()[0];
+      if (!activeStoryName) return;
+      const activeStoryData = state.e2kAllStoryElements[activeStoryName];
+      drawE2kColumnsForStory(activeStoryName, activeStoryData?.columns || state.e2kColumns);
+    }
+
+    function drawE2kStoryLabel(storyName, storyData) {
+      const bounds = getStoryBounds(storyData);
+      if (!bounds) return;
+
+      const anchor = e2kToScreenForStory(bounds.minX, bounds.maxY, storyName);
+      ctx.save();
+      ctx.font = "11px Inter, sans-serif";
+      ctx.fillStyle = "rgba(148, 163, 184, 0.75)";
+      ctx.fillText(storyName, anchor.x, anchor.y - 6);
+      ctx.restore();
+    }
+
     function drawE2kOverlay() {
       if (!state.e2kId || !state.e2kVisible) return;
+
+      const storyOrder = getE2kStoryRenderOrder();
+      if (storyOrder.length === 0) {
+        drawE2kGrids();
+        drawE2kBeams();
+        drawE2kColumns();
+        return;
+      }
+
+      storyOrder.forEach((storyName) => {
+        const storyData = state.e2kAllStoryElements[storyName];
+        if (!storyData) return;
+        drawE2kBeamsForStory(storyName, storyData.beams);
+        drawE2kColumnsForStory(storyName, storyData.columns);
+        drawE2kStoryLabel(storyName, storyData);
+      });
+
+      // 軸線只畫一次，避免多樓層重複造成過度雜訊
       drawE2kGrids();
-      drawE2kBeams();
-      drawE2kColumns();
     }
 
     // ==================== 檔案處理 ====================
@@ -2308,7 +2421,11 @@
         state.pendingParseData = parseData;
         state.pendingFilename = file.name;
         state.allLayers = parseData.layers;
-        state.projectId = parseData.project_id;
+        const nextProjectId = parseData.project_id ?? null;
+        if (state.projectId !== nextProjectId) {
+          resetTrackableActionHistory();
+        }
+        state.projectId = nextProjectId;
 
         // 重置共線整合追蹤（新檔案需要重新處理）
         state.processedCollinearLayers = [];
@@ -2395,7 +2512,11 @@
         state.pendingParseData = parseData;
         state.pendingFilename = filepath.split(/[/\\]/).pop();
         state.allLayers = parseData.layers;
-        state.projectId = parseData.project_id;
+        const nextProjectId = parseData.project_id ?? null;
+        if (state.projectId !== nextProjectId) {
+          resetTrackableActionHistory();
+        }
+        state.projectId = nextProjectId;
 
         // 重置共線整合追蹤
         state.processedCollinearLayers = [];
@@ -3079,6 +3200,9 @@
       // 更新側邊欄圖層列表
       updateSidebarLayerList();
 
+      // Show dock items after DXF load
+      showDockItemsAfterDxfLoad();
+
       // 重新計算 E2K 校正因子（DXF 載入後需要更新）
       computeE2kCorrectionFactor();
 
@@ -3135,7 +3259,11 @@
 
       // 儲存專案 ID
       if (data.project_id) {
-        state.projectId = data.project_id;
+        const nextProjectId = data.project_id ?? null;
+        if (state.projectId !== nextProjectId) {
+          resetTrackableActionHistory();
+        }
+        state.projectId = nextProjectId;
         console.log(
           "[displaySelectedLayerData] 已設定 projectId:",
           state.projectId,
@@ -3154,6 +3282,9 @@
 
       // 更新側邊欄圖層列表
       updateSidebarLayerList();
+
+      // Show dock items after DXF load
+      showDockItemsAfterDxfLoad();
 
       // 儲存所有線段（未篩選）
       state.allSegments = data.segments.map((seg, index) => ({
@@ -3779,13 +3910,10 @@
       // 繪製背景
       // 繪製背景
       const isDarkMode = (typeof state !== 'undefined' && state.darkMode !== undefined) ? state.darkMode : true;
-      ctx.fillStyle = isDarkMode ? "#0d1421" : "#f0f4f8";
+      ctx.fillStyle = isDarkMode ? "#000000" : "#ffffff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // 繪製網格
-      if (state.showGrid) {
-        drawGrid();
-      }
+      // Keep a pure black/white canvas background (grid intentionally disabled).
 
       // 計算視埠範圍
       state.viewport = getViewport();
@@ -4144,23 +4272,7 @@
       const visited = new Set();
       const paths = [];
 
-      const getCLColor = (cl) => {
-        const sourcePairIds = getSourcePairIds(cl);
-        if (sourcePairIds) {
-          const seg1 = findSegmentByIdLoose(sourcePairIds[0]);
-          const seg2 = findSegmentByIdLoose(sourcePairIds[1]);
-          const sourceSeg = seg1 || seg2;
-          if (sourceSeg && typeof getSegmentDisplayColor === "function") {
-            return getSegmentDisplayColor(sourceSeg);
-          }
-        }
-
-        if (cl.layer && state.layerColors && state.layerColors[cl.layer]) {
-          return state.layerColors[cl.layer];
-        }
-
-        return getThicknessColor(cl.wall_thickness);
-      };
+      const getCLColor = (cl) => getCenterlineDisplayInfo(cl).color;
 
       for (let i = 0; i < centerlines.length; i++) {
         if (visited.has(i)) continue;
@@ -4747,37 +4859,37 @@
       };
 
       // 儲存世界座標選取矩形（用於統計中心線）
-      const scale = getCoordinateScale(state.insunits);
-      state.lastSelectionWorldRect = {
-        minX: (selectionRect.x1 - state.panX) / (state.zoom * scale),
-        maxX: (selectionRect.x2 - state.panX) / (state.zoom * scale),
-        minY: (canvas.height - selectionRect.y2 - state.panY) / (state.zoom * scale),
-        maxY: (canvas.height - selectionRect.y1 - state.panY) / (state.zoom * scale),
-        isCrossing: isCrossing,
-      };
+        const scale = getCoordinateScale(state.insunits);
+        state.lastSelectionWorldRect = {
+          minX: (selectionRect.x1 - state.panX) / (state.zoom * scale),
+          maxX: (selectionRect.x2 - state.panX) / (state.zoom * scale),
+          minY: (canvas.height - selectionRect.y2 - state.panY) / (state.zoom * scale),
+          maxY: (canvas.height - selectionRect.y1 - state.panY) / (state.zoom * scale),
+          isCrossing: isCrossing,
+        };
 
       // 找出框選範圍內的線段
-      const filteredSegments = getFilteredSegments();
-      const selectedInBox = filteredSegments.filter((seg) => {
-        return isSegmentInSelectionRect(seg, selectionRect, isCrossing);
-      });
+        const filteredSegments = getFilteredSegments();
+        const selectedInBox = filteredSegments.filter((seg) => {
+          return isSegmentInSelectionRect(seg, selectionRect, isCrossing);
+        });
 
       // AutoCAD 行為：將選中的物件加入選取集（不清空現有選取）
-      selectedInBox.forEach((seg) => {
-        if (!state.selectedSegments.includes(seg)) {
-          state.selectedSegments.push(seg);
-        }
-      });
+        selectedInBox.forEach((seg) => {
+          if (!state.selectedSegments.includes(seg)) {
+            state.selectedSegments.push(seg);
+          }
+        });
 
-      updatePropertiesPanel();
+        updatePropertiesPanel();
 
       // 如果啟用了識別點顯示，即時更新
-      if (state.showIdentificationPoints) {
-        if (state.selectedSegments.length > 0) {
-          loadIdentificationPoints(state.selectedSegments.map(s => s.id));
-        } else {
-          state.identificationPoints = [];
-          render();
+        if (state.showIdentificationPoints) {
+          if (state.selectedSegments.length > 0) {
+            loadIdentificationPoints(state.selectedSegments.map(s => s.id));
+          } else {
+            state.identificationPoints = [];
+            render();
         }
       }
     }
@@ -5326,41 +5438,41 @@
       // 左鍵點擊 - AutoCAD 風格選取邏輯
       if (e.button === 0) {
         // 檢查是否點擊到線段
-        const clicked = findSegmentAtPoint(x, y);
+            const clicked = findSegmentAtPoint(x, y);
 
-        if (clicked) {
+            if (clicked) {
           // ===== 點選模式 =====
           // 點擊到物件：切換選取狀態（AutoCAD 行為）
           // - 若該物件目前未在選取集，將其加入選取集
           // - 若該物件已在選取集，將其自選取集中移除
-          const idx = state.selectedSegments.indexOf(clicked);
-          if (idx >= 0) {
+              const idx = state.selectedSegments.indexOf(clicked);
+              if (idx >= 0) {
             // 已在選取集中 -> 移除
-            state.selectedSegments.splice(idx, 1);
-          } else {
+                state.selectedSegments.splice(idx, 1);
+              } else {
             // 不在選取集中 -> 加入
-            state.selectedSegments.push(clicked);
-          }
-          updatePropertiesPanel();
+                state.selectedSegments.push(clicked);
+              }
+              updatePropertiesPanel();
 
           // 如果啟用了識別點顯示，即時更新
-          if (state.showIdentificationPoints) {
-            if (state.selectedSegments.length > 0) {
-              loadIdentificationPoints(state.selectedSegments.map(s => s.id));
-            } else {
-              state.identificationPoints = [];
+              if (state.showIdentificationPoints) {
+                if (state.selectedSegments.length > 0) {
+                  loadIdentificationPoints(state.selectedSegments.map(s => s.id));
+                } else {
+                  state.identificationPoints = [];
               render(); // loadIdentificationPoints 會呼叫 render，但這裡需要手動呼叫
-            }
-          } else {
-            render();
-          }
-        } else {
+                }
+              } else {
+                render();
+              }
+            } else {
           // ===== 準備框選模式 =====
           // 點擊空白區域：不改變選取集，準備開始框選
           // 記錄起始點，但尚未進入框選狀態（需要拖曳才觸發）
-          state.potentialBoxSelect = true;
-          state.boxSelectStart = { x: e.clientX, y: e.clientY };
-          state.boxSelectCurrent = { x: e.clientX, y: e.clientY };
+              state.potentialBoxSelect = true;
+              state.boxSelectStart = { x: e.clientX, y: e.clientY };
+              state.boxSelectCurrent = { x: e.clientX, y: e.clientY };
         }
       }
     }
@@ -5460,6 +5572,7 @@
         if (tooltip && content) {
           const lenM = convertToMeters(hoveredCL.length, state.insunits).toFixed(2);
           const thicknessM = (hoveredCL.wall_thickness / 1000).toFixed(2);
+          const centerlineInfo = getCenterlineDisplayInfo(hoveredCL);
 
           // 取得來源牆段資訊
           const spIds = getSourcePairIds(hoveredCL);
@@ -5482,7 +5595,7 @@
 
           content.innerHTML = `
                 <div style="font-weight:bold; color:#fbbf24; margin-bottom:4px;">中心線  </div>
-                <div>圖層: ${hoveredCL.layer || '未知'}</div>
+                <div>類型: ${centerlineInfo.layer || "未知"}</div>
                 <div>長度: ${lenM} m</div>
                 <div>牆厚: ${thicknessM} m</div>
                 ${sourceInfo}
@@ -5661,6 +5774,7 @@
       if (segmentId === undefined || segmentId === null) return null;
       const normalizedId = String(segmentId);
       return (
+        (state.segments || []).find((s) => String(s.id) === normalizedId) ||
         (state.allSegments || []).find((s) => String(s.id) === normalizedId) ||
         null
       );
@@ -5669,22 +5783,102 @@
     // 從中心線物件取得來源線段 ID 配對（處理兩種資料格式）
     function getSourcePairIds(cl) {
       if (!cl) return null;
-      // 格式 1: source_pair 陣列 (來自計算 API 直接回傳)
-      if (cl.source_pair && Array.isArray(cl.source_pair) && cl.source_pair.length >= 2) {
-        if (cl.source_pair[0] !== 0 && cl.source_pair[1] !== 0) {
-          return cl.source_pair;
-        }
-      }
-      // 格式 2: source_segment_1_id / source_segment_2_id (來自 DB 載入)
+
+      const isValidId = (id) => {
+        if (id === undefined || id === null) return false;
+        const text = String(id).trim();
+        return text !== "" && text !== "0";
+      };
+
+      // 先用 DB 正規欄位，避免舊版 source_pair 殘留錯誤 ID。
       const id1 = cl.source_segment_1_id;
       const id2 = cl.source_segment_2_id;
-      if (id1 && id2 && id1 !== 0 && id2 !== 0) {
+      if (isValidId(id1) && isValidId(id2)) {
         return [id1, id2];
       }
+
+      if (cl.source_pair && Array.isArray(cl.source_pair) && cl.source_pair.length >= 2) {
+        const pair1 = cl.source_pair[0];
+        const pair2 = cl.source_pair[1];
+        if (isValidId(pair1) && isValidId(pair2)) {
+          return [pair1, pair2];
+        }
+      }
+
       return null;
     }
 
+    function getSegmentEffectiveTypeName(seg) {
+      if (!seg) return "";
+      const customTypeName =
+        typeof seg.customTypeName === "string" ? seg.customTypeName.trim() : "";
+      if (customTypeName) return customTypeName;
+      return seg.layer || "";
+    }
+
+    function getCenterlineSourceSegments(cl) {
+      const sourcePairIds = getSourcePairIds(cl);
+      if (!sourcePairIds) return [];
+
+      const seg1 = findSegmentByIdLoose(sourcePairIds[0]);
+      const seg2 = findSegmentByIdLoose(sourcePairIds[1]);
+      return [seg1, seg2].filter(Boolean);
+    }
+
+    function getCenterlineDisplayInfo(cl) {
+      const sourceSegments = getCenterlineSourceSegments(cl);
+      const customTypedSegments = sourceSegments.filter(
+        (seg) =>
+          typeof seg.customTypeName === "string" && seg.customTypeName.trim(),
+      );
+
+      const primarySourceSeg =
+        customTypedSegments[0] || sourceSegments[0] || null;
+      const layerName =
+        getSegmentEffectiveTypeName(primarySourceSeg) ||
+        cl?.layer ||
+        "未知圖層";
+
+      let color = null;
+      if (primarySourceSeg && typeof getSegmentDisplayColor === "function") {
+        color = getSegmentDisplayColor(primarySourceSeg);
+      }
+      if (!color) {
+        color = state.customTypes.find((type) => type.name === layerName)?.color;
+      }
+      if (!color && state.layerColors && layerName) {
+        color = state.layerColors[layerName];
+      }
+      if (!color && state.layerColors && cl?.layer) {
+        color = state.layerColors[cl.layer];
+      }
+      if (!color) {
+        color = getThicknessColor(cl?.wall_thickness);
+      }
+
+      return {
+        layer: layerName,
+        color: color || "#888888",
+      };
+    }
+
     function handleKeyDown(e) {
+      const isModifierPressed = e.ctrlKey || e.metaKey;
+      if (isModifierPressed && (e.key === "z" || e.key === "Z")) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          redoTrackableAction();
+        } else {
+          undoTrackableAction();
+        }
+        return;
+      }
+      if (isModifierPressed && (e.key === "y" || e.key === "Y")) {
+        e.preventDefault();
+        redoTrackableAction();
+        return;
+      }
+
       if (e.ctrlKey && e.key === "f") {
         e.preventDefault();
         openSearch();
@@ -5800,8 +5994,17 @@
     }
 
     function zoomFit() {
-      const hasE2k = state.e2kId && state.e2kVisible &&
-        (state.e2kBeams.length > 0 || state.e2kColumns.length > 0);
+      const hasE2k =
+        state.e2kId &&
+        state.e2kVisible &&
+        (
+          Object.keys(state.e2kAllStoryElements).some((storyName) => {
+            const storyData = state.e2kAllStoryElements[storyName];
+            return (storyData?.beams?.length || 0) > 0 || (storyData?.columns?.length || 0) > 0;
+          }) ||
+          state.e2kBeams.length > 0 ||
+          state.e2kColumns.length > 0
+        );
       if (state.segments.length === 0 && !hasE2k) return;
 
       // 取得動態縮放係數
@@ -5868,30 +6071,53 @@
         }
       }
 
-      // 2. 納入 E2K 邊界（轉換為 DXF 原始座標空間）
-      // E2K screen = (e2k * cf + offset) * zoom + panX
+      // 2. 納入 E2K 邊界（多樓層、轉換為 DXF 原始座標空間）
+      // E2K screen = (e2k * cf + storyOffset) * zoom + panX
       // DXF screen = rawDxf * scale * zoom + panX
-      // 所以 E2K 等效 DXF 原始座標 = (e2k * cf + offset) / scale
+      // 所以 E2K 等效 DXF 原始座標 = (e2k * cf + storyOffset) / scale
       if (state.e2kId && state.e2kVisible) {
         const cf = state.e2kCorrectionFactor || 1.0;
-        const ox = state.e2kOffsetX || 0;
-        const oy = state.e2kOffsetY || 0;
 
-        const e2kToDxfX = (e2kCoord) => (e2kCoord * cf + ox) / scale;
-        const e2kToDxfY = (e2kCoord) => (e2kCoord * cf + oy) / scale;
+        Object.entries(state.e2kAllStoryElements).forEach(([storyName, storyData]) => {
+          const storyOffset = state.e2kStoryOffsets[storyName] || { dx: state.e2kOffsetX || 0, dy: state.e2kOffsetY || 0 };
+          const e2kToDxfX = (e2kCoord) => (e2kCoord * cf + storyOffset.dx) / scale;
+          const e2kToDxfY = (e2kCoord) => (e2kCoord * cf + storyOffset.dy) / scale;
 
-        state.e2kBeams.forEach(beam => {
-          minX = Math.min(minX, e2kToDxfX(beam.start_x), e2kToDxfX(beam.end_x));
-          maxX = Math.max(maxX, e2kToDxfX(beam.start_x), e2kToDxfX(beam.end_x));
-          minY = Math.min(minY, e2kToDxfY(beam.start_y), e2kToDxfY(beam.end_y));
-          maxY = Math.max(maxY, e2kToDxfY(beam.start_y), e2kToDxfY(beam.end_y));
+          (storyData?.beams || []).forEach((beam) => {
+            minX = Math.min(minX, e2kToDxfX(beam.start_x), e2kToDxfX(beam.end_x));
+            maxX = Math.max(maxX, e2kToDxfX(beam.start_x), e2kToDxfX(beam.end_x));
+            minY = Math.min(minY, e2kToDxfY(beam.start_y), e2kToDxfY(beam.end_y));
+            maxY = Math.max(maxY, e2kToDxfY(beam.start_y), e2kToDxfY(beam.end_y));
+          });
+
+          (storyData?.columns || []).forEach((col) => {
+            minX = Math.min(minX, e2kToDxfX(col.x));
+            maxX = Math.max(maxX, e2kToDxfX(col.x));
+            minY = Math.min(minY, e2kToDxfY(col.y));
+            maxY = Math.max(maxY, e2kToDxfY(col.y));
+          });
         });
-        state.e2kColumns.forEach(col => {
-          minX = Math.min(minX, e2kToDxfX(col.x));
-          maxX = Math.max(maxX, e2kToDxfX(col.x));
-          minY = Math.min(minY, e2kToDxfY(col.y));
-          maxY = Math.max(maxY, e2kToDxfY(col.y));
-        });
+
+        // 向下相容：若多樓層資料不存在，使用舊的單樓層狀態
+        if (Object.keys(state.e2kAllStoryElements).length === 0) {
+          const fallbackOffset = { dx: state.e2kOffsetX || 0, dy: state.e2kOffsetY || 0 };
+          const e2kToDxfX = (e2kCoord) => (e2kCoord * cf + fallbackOffset.dx) / scale;
+          const e2kToDxfY = (e2kCoord) => (e2kCoord * cf + fallbackOffset.dy) / scale;
+
+          state.e2kBeams.forEach((beam) => {
+            minX = Math.min(minX, e2kToDxfX(beam.start_x), e2kToDxfX(beam.end_x));
+            maxX = Math.max(maxX, e2kToDxfX(beam.start_x), e2kToDxfX(beam.end_x));
+            minY = Math.min(minY, e2kToDxfY(beam.start_y), e2kToDxfY(beam.end_y));
+            maxY = Math.max(maxY, e2kToDxfY(beam.start_y), e2kToDxfY(beam.end_y));
+          });
+
+          state.e2kColumns.forEach((col) => {
+            minX = Math.min(minX, e2kToDxfX(col.x));
+            maxX = Math.max(maxX, e2kToDxfX(col.x));
+            minY = Math.min(minY, e2kToDxfY(col.y));
+            maxY = Math.max(maxY, e2kToDxfY(col.y));
+          });
+        }
       }
 
       // 確保有有效的邊界
@@ -5937,10 +6163,11 @@
     }
 
     function toggleGrid() {
-      state.showGrid = !state.showGrid;
-      document
-        .getElementById("toggleGridBtn")
-        .classList.toggle("active", state.showGrid);
+      state.showGrid = false;
+      const toggleBtn = document.getElementById("toggleGridBtn");
+      if (toggleBtn) {
+        toggleBtn.classList.remove("active");
+      }
       render();
     }
 
@@ -5973,6 +6200,9 @@
       if (switchEl) {
         switchEl.checked = state.darkMode;
       }
+
+      // Sync dock icon
+      if (typeof updateDockStates === 'function') updateDockStates();
       render();
     }
 
@@ -6103,6 +6333,7 @@
 
     function updateCategoryFilter() {
       const select = document.getElementById("categoryFilter");
+      if (!select) return;
       select.innerHTML =
         '<option value="">全部</option>' +
         state.categories
@@ -6516,6 +6747,191 @@
       }, 3000);
     }
 
+    const TRACKABLE_ACTION_LABELS = {
+      calculateObjects: "計算物件",
+      calculateSelectedStats: "統計選取",
+      setObjectName: "設定物件名稱",
+    };
+
+    function getTrackableActionLabel(actionType) {
+      return TRACKABLE_ACTION_LABELS[actionType] || "操作";
+    }
+
+    function deepCloneHistoryState(value) {
+      if (value === undefined || value === null) return value;
+      return JSON.parse(JSON.stringify(value));
+    }
+
+    function captureTrackableActionSnapshot() {
+      const statsNameModal = document.getElementById("statsNameModal");
+      const statsNameInput = document.getElementById("statsNameInput");
+      return {
+        centerlines: deepCloneHistoryState(state.centerlines || []),
+        calculatedSegmentIds: Array.from(state.calculatedSegmentIds || []),
+        showCenterlines: Boolean(state.showCenterlines),
+        lastCalculationBatchId: state.lastCalculationBatchId ?? null,
+        pendingStats: deepCloneHistoryState(state.pendingStats),
+        savedStats: deepCloneHistoryState(state.savedStats || []),
+        statsIdCounter: state.statsIdCounter || 0,
+        statsNameModalOpen: Boolean(
+          statsNameModal && statsNameModal.classList.contains("show"),
+        ),
+        statsNameInputValue: statsNameInput ? statsNameInput.value : "",
+      };
+    }
+
+    function applyTrackableActionSnapshot(snapshot) {
+      if (!snapshot) return;
+
+      state.centerlines = deepCloneHistoryState(snapshot.centerlines || []);
+      state.calculatedSegmentIds = new Set(snapshot.calculatedSegmentIds || []);
+      state.showCenterlines = Boolean(snapshot.showCenterlines);
+      state.lastCalculationBatchId = snapshot.lastCalculationBatchId ?? null;
+      state.pendingStats = snapshot.pendingStats
+        ? deepCloneHistoryState(snapshot.pendingStats)
+        : null;
+      state.savedStats = deepCloneHistoryState(snapshot.savedStats || []);
+      state.statsIdCounter = snapshot.statsIdCounter || 0;
+
+      renderSavedStatsList();
+      updateStatsCount();
+
+      const previewEl = document.getElementById("statsPreview");
+      if (state.pendingStats) {
+        showStatsPreview(state.pendingStats);
+      } else if (previewEl) {
+        previewEl.innerHTML = "";
+      }
+
+      const statsNameModal = document.getElementById("statsNameModal");
+      if (statsNameModal) {
+        const shouldOpen =
+          Boolean(snapshot.statsNameModalOpen) && Boolean(state.pendingStats);
+        statsNameModal.classList.toggle("show", shouldOpen);
+      }
+
+      const statsNameInput = document.getElementById("statsNameInput");
+      if (statsNameInput && typeof snapshot.statsNameInputValue === "string") {
+        statsNameInput.value = snapshot.statsNameInputValue;
+      }
+
+      updateUndoRedoButtons();
+      updateToolbarToggleButtons();
+      updateDockStates();
+      render();
+    }
+
+    function areTrackableSnapshotsEqual(a, b) {
+      return JSON.stringify(a) === JSON.stringify(b);
+    }
+
+    function recordTrackableAction(actionType, beforeSnapshot, afterSnapshot) {
+      if (
+        state.isApplyingActionHistory ||
+        !beforeSnapshot ||
+        !afterSnapshot ||
+        areTrackableSnapshotsEqual(beforeSnapshot, afterSnapshot)
+      ) {
+        return;
+      }
+
+      state.actionHistory.push({
+        actionType,
+        before: beforeSnapshot,
+        after: afterSnapshot,
+        createdAt: Date.now(),
+      });
+
+      if (state.actionHistory.length > state.maxActionHistory) {
+        state.actionHistory.shift();
+      }
+
+      state.actionFuture = [];
+      updateUndoRedoButtons();
+      updateDockStates();
+    }
+
+    function resetTrackableActionHistory() {
+      state.actionHistory = [];
+      state.actionFuture = [];
+      updateUndoRedoButtons();
+      updateDockStates();
+    }
+
+    function updateUndoRedoButtons() {
+      const undoBtn = document.getElementById("undoActionBtn");
+      const redoBtn = document.getElementById("redoActionBtn");
+      const canUndo = state.actionHistory.length > 0;
+      const canRedo = state.actionFuture.length > 0;
+
+      if (undoBtn) {
+        undoBtn.disabled = !canUndo;
+        undoBtn.title = canUndo
+          ? `上一步：${getTrackableActionLabel(
+            state.actionHistory[state.actionHistory.length - 1]?.actionType,
+          )} (Ctrl+Z)`
+          : "目前沒有可回復的操作";
+      }
+
+      if (redoBtn) {
+        redoBtn.disabled = !canRedo;
+        redoBtn.title = canRedo
+          ? `下一步：${getTrackableActionLabel(
+            state.actionFuture[state.actionFuture.length - 1]?.actionType,
+          )} (Ctrl+Y)`
+          : "目前沒有可重做的操作";
+      }
+    }
+
+    function setDockHistoryItemState(itemId, enabled) {
+      const item = document.getElementById(itemId);
+      if (!item) return;
+      item.style.opacity = enabled ? "1" : "0.35";
+      item.style.pointerEvents = enabled ? "auto" : "none";
+    }
+
+    function undoTrackableAction() {
+      if (state.actionHistory.length === 0) {
+        showNotification("沒有可回復的操作", "info");
+        return;
+      }
+
+      const action = state.actionHistory.pop();
+      state.actionFuture.push(action);
+
+      state.isApplyingActionHistory = true;
+      try {
+        applyTrackableActionSnapshot(action.before);
+      } finally {
+        state.isApplyingActionHistory = false;
+      }
+
+      updateUndoRedoButtons();
+      updateDockStates();
+      showNotification(`已還原：${getTrackableActionLabel(action.actionType)}`, "info");
+    }
+
+    function redoTrackableAction() {
+      if (state.actionFuture.length === 0) {
+        showNotification("沒有可重做的操作", "info");
+        return;
+      }
+
+      const action = state.actionFuture.pop();
+      state.actionHistory.push(action);
+
+      state.isApplyingActionHistory = true;
+      try {
+        applyTrackableActionSnapshot(action.after);
+      } finally {
+        state.isApplyingActionHistory = false;
+      }
+
+      updateUndoRedoButtons();
+      updateDockStates();
+      showNotification(`已重做：${getTrackableActionLabel(action.actionType)}`, "info");
+    }
+
     // ==================== 中心線計算功能 ====================
 
     // ==================== 計算物件功能（新增：與統計分離）====================
@@ -6535,6 +6951,8 @@
         return;
       }
 
+      const historyBeforeSnapshot = captureTrackableActionSnapshot();
+
       // 1. 收集選取線段的 ID 與指派類型映射
       const selectedIds = state.selectedSegments.map((seg) => seg.id);
       const assignedTypeMap = {};
@@ -6552,21 +6970,21 @@
       );
 
       // 顯示進度條並啟動輪詢
-      const progressContainer = document.getElementById(
-        "statsProgressContainer",
-      );
+      const progressContainer = document.getElementById("statsProgressContainer");
       const progressBar = document.getElementById("statsProgressBar");
       const progressStep = document.getElementById("statsProgressStep");
       const progressPercent = document.getElementById("statsProgressPercent");
       const calculateBtn = document.getElementById("calculateObjectsBtn");
 
-      // 顯示進度條，禁用按鈕
-      progressContainer.style.display = "block";
-      progressBar.style.width = "0%";
-      progressStep.textContent = "準備計算物件...";
-      progressPercent.textContent = "0%";
-      calculateBtn.disabled = true;
-      calculateBtn.style.opacity = "0.6";
+      // 顯示進度條，禁用按鈕 (null guards for hidden compat elements)
+      if (progressContainer) progressContainer.style.display = "block";
+      if (progressBar) progressBar.style.width = "0%";
+      if (progressStep) progressStep.textContent = "準備計算物件...";
+      if (progressPercent) progressPercent.textContent = "0%";
+      if (calculateBtn) { calculateBtn.disabled = true; calculateBtn.style.opacity = "0.6"; }
+
+      // Show dock floating progress
+      showDockFloatProgress("準備計算物件...", 0);
 
       // 啟動進度輪詢
       let progressPollingId = null;
@@ -6577,9 +6995,10 @@
           );
           const progress = await resp.json();
           if (progress.running) {
-            progressBar.style.width = progress.percent + "%";
-            progressStep.textContent = progress.step || "計算中...";
-            progressPercent.textContent = progress.percent + "%";
+            if (progressBar) progressBar.style.width = progress.percent + "%";
+            if (progressStep) progressStep.textContent = progress.step || "計算中...";
+            if (progressPercent) progressPercent.textContent = progress.percent + "%";
+            showDockFloatProgress(progress.step || "計算中...", progress.percent);
           }
         } catch (e) {
           console.warn("[calculateObjects] 進度輪詢失敗:", e);
@@ -6625,9 +7044,9 @@
             "error",
           );
           clearInterval(progressPollingId);
-          progressContainer.style.display = "none";
-          calculateBtn.disabled = false;
-          calculateBtn.style.opacity = "1";
+          if (progressContainer) progressContainer.style.display = "none";
+          if (calculateBtn) { calculateBtn.disabled = false; calculateBtn.style.opacity = "1"; }
+          hideDockFloatInfo();
           return;
         }
 
@@ -6638,9 +7057,9 @@
           console.error("[calculateObjects] API 失敗:", result.error);
           showNotification(result.error || "計算失敗", "error");
           clearInterval(progressPollingId);
-          progressContainer.style.display = "none";
-          calculateBtn.disabled = false;
-          calculateBtn.style.opacity = "1";
+          if (progressContainer) progressContainer.style.display = "none";
+          if (calculateBtn) { calculateBtn.disabled = false; calculateBtn.style.opacity = "1"; }
+          hideDockFloatInfo();
           return;
         }
 
@@ -6649,9 +7068,10 @@
 
         // 4. 清理進度輪詢，顯示完成
         clearInterval(progressPollingId);
-        progressBar.style.width = "100%";
-        progressStep.textContent = "計算完成!";
-        progressPercent.textContent = "100%";
+        if (progressBar) progressBar.style.width = "100%";
+        if (progressStep) progressStep.textContent = "計算完成!";
+        if (progressPercent) progressPercent.textContent = "100%";
+        showDockFloatProgress("計算完成!", 100);
 
         console.log(`[calculateObjects] 計算完成:`, result.summary);
         console.log(`[calculateObjects] 批次 ID:`, result.batch_id);
@@ -6660,6 +7080,12 @@
 
         // 5. 重新渲染畫布（顯示中心線）
         render();
+
+        recordTrackableAction(
+          "calculateObjects",
+          historyBeforeSnapshot,
+          captureTrackableActionSnapshot(),
+        );
 
         // 顯示成功訊息
         const centerlineCount = result.summary?.centerlines || 0;
@@ -6671,18 +7097,18 @@
 
         // 延遲隱藏進度條
         setTimeout(() => {
-          progressContainer.style.display = "none";
-          calculateBtn.disabled = false;
-          calculateBtn.style.opacity = "1";
+          if (progressContainer) progressContainer.style.display = "none";
+          if (calculateBtn) { calculateBtn.disabled = false; calculateBtn.style.opacity = "1"; }
+          hideDockFloatInfo();
         }, 800);
 
       } catch (error) {
         console.error("[calculateObjects] 錯誤:", error);
         showNotification("計算物件時發生錯誤", "error");
         if (progressPollingId) clearInterval(progressPollingId);
-        progressContainer.style.display = "none";
-        calculateBtn.disabled = false;
-        calculateBtn.style.opacity = "1";
+        if (progressContainer) progressContainer.style.display = "none";
+        if (calculateBtn) { calculateBtn.disabled = false; calculateBtn.style.opacity = "1"; }
+        hideDockFloatInfo();
       }
     }
 
@@ -6957,16 +7383,34 @@
       const unitInfo = INSUNITS_MAP[state.insunits] || INSUNITS_MAP[0];
       const layerGroups = {};
       for (const cl of filteredCenterlines) {
-        const layer = cl.layer || '未知圖層';
-        if (!layerGroups[layer]) layerGroups[layer] = [];
-        layerGroups[layer].push(cl);
+        const displayInfo = getCenterlineDisplayInfo(cl);
+        const layer = displayInfo.layer || cl.layer || "未知圖層";
+        if (!layerGroups[layer]) {
+          layerGroups[layer] = {
+            centerlines: [],
+            color: displayInfo.color || null,
+          };
+        }
+        layerGroups[layer].centerlines.push(cl);
+        if (!layerGroups[layer].color && displayInfo.color) {
+          layerGroups[layer].color = displayInfo.color;
+        }
       }
 
       const layers = [];
-      for (const [layer, cls] of Object.entries(layerGroups)) {
-        const merged = computeMergedStatsForLayer(cls, unitInfo.toMeters);
+      for (const [layer, group] of Object.entries(layerGroups)) {
+        const merged = computeMergedStatsForLayer(
+          group.centerlines,
+          unitInfo.toMeters,
+        );
+        const resolvedColor =
+          group.color ||
+          state.customTypes.find((type) => type.name === layer)?.color ||
+          state.layerColors[layer] ||
+          "#888888";
         layers.push({
           layer: layer,
+          color: resolvedColor,
           centerlineCount: merged.count,
           centerlineLengthM: merged.lengthM,
         });
@@ -6974,6 +7418,7 @@
 
       const totalCount = layers.reduce((sum, l) => sum + l.centerlineCount, 0);
       const totalLengthM = layers.reduce((sum, l) => sum + l.centerlineLengthM, 0);
+      const historyBeforeSnapshot = captureTrackableActionSnapshot();
 
       // 5. 暫存統計結果
       state.pendingStats = {
@@ -6987,6 +7432,11 @@
       // 6. 顯示統計預覽並打開命名對話框
       showStatsPreview(state.pendingStats);
       openStatsNameModal();
+      recordTrackableAction(
+        "calculateSelectedStats",
+        historyBeforeSnapshot,
+        captureTrackableActionSnapshot(),
+      );
 
       showNotification(
         `統計完成：${totalCount} 條中心線，總長 ${totalLengthM.toFixed(2)} m`,
@@ -7020,9 +7470,17 @@
       `;
 
       sortedLayers.forEach((layer) => {
+        const layerColor =
+          layer.color ||
+          state.customTypes.find((type) => type.name === layer.layer)?.color ||
+          state.layerColors[layer.layer] ||
+          "#6b7280";
         html += `
             <tr style="border-bottom: 1px solid var(--border-color);">
-              <td style="padding: 5px 8px;">${layer.layer}</td>
+              <td style="padding: 5px 8px;">
+                <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${layerColor};margin-right:8px;vertical-align:middle;"></span>
+                <span>${layer.layer}</span>
+              </td>
               <td style="text-align: center; padding: 5px 8px;">${layer.centerlineCount}</td>
               <td style="text-align: right; padding: 5px 8px; font-variant-numeric: tabular-nums;">${layer.centerlineLengthM.toFixed(2)}</td>
             </tr>
@@ -7135,6 +7593,7 @@
       const nameInput = document.getElementById("statsNameInput");
       const name =
         nameInput?.value?.trim() || `統計 #${state.statsIdCounter + 1}`;
+      const historyBeforeSnapshot = captureTrackableActionSnapshot();
 
       // 建立統計結果物件
       const statsResult = {
@@ -7156,6 +7615,12 @@
 
       // 切換到統計頁籤
       switchTab("stats");
+
+      recordTrackableAction(
+        "setObjectName",
+        historyBeforeSnapshot,
+        captureTrackableActionSnapshot(),
+      );
 
       showNotification(`已儲存「${name}」`, "success");
     }
@@ -7185,12 +7650,22 @@
           );
 
           const layerRowsHtml = sortedLayers
-            .map((l) => `
+            .map((l) => {
+              const layerColor =
+                l.color ||
+                state.customTypes.find((type) => type.name === l.layer)?.color ||
+                state.layerColors[l.layer] ||
+                "#6b7280";
+              return `
               <div class="stats-layer-item">
-                <span class="stats-layer-name">${l.layer}</span>
+                <span class="stats-layer-name">
+                  <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${layerColor};margin-right:8px;"></span>
+                  <span>${l.layer}</span>
+                </span>
                 <span class="stats-layer-length">${l.centerlineLengthM.toFixed(2)} m</span>
               </div>
-            `)
+            `;
+            })
             .join("");
 
           return `
@@ -7271,15 +7746,23 @@
      */
     function updateCurrentSelectionInfo() {
       const infoEl = document.getElementById("currentSelectionInfo");
-      if (!infoEl) return;
+      if (infoEl) {
+        const count = state.selectedSegments.length;
+        if (count === 0) {
+          infoEl.textContent = "尚未選取物件";
+          infoEl.classList.remove("has-selection");
+        } else {
+          infoEl.innerHTML = `已選取 <strong>${count}</strong> 個物件`;
+          infoEl.classList.add("has-selection");
+        }
+      }
 
+      // Also show in dock floating info
       const count = state.selectedSegments.length;
-      if (count === 0) {
-        infoEl.textContent = "尚未選取物件";
-        infoEl.classList.remove("has-selection");
+      if (count > 0) {
+        showDockFloatInfo(`已選取 ${count} 個物件`);
       } else {
-        infoEl.innerHTML = `已選取 <strong>${count}</strong> 個物件`;
-        infoEl.classList.add("has-selection");
+        hideDockFloatInfo();
       }
     }
 
@@ -7401,10 +7884,21 @@
       if (!type) return;
 
       // 為每個選取的物件設定類型
+      const updatedIds = new Set();
       state.selectedSegments.forEach((seg) => {
         seg.customTypeId = typeId;
         seg.customTypeName = type.name;
         seg.customTypeColor = type.color;
+        updatedIds.add(String(seg.id));
+      });
+
+      // 同步 allSegments，避免後續查詢拿到舊類型
+      (state.allSegments || []).forEach((seg) => {
+        if (updatedIds.has(String(seg.id))) {
+          seg.customTypeId = typeId;
+          seg.customTypeName = type.name;
+          seg.customTypeColor = type.color;
+        }
       });
 
       // 關閉對話框
@@ -7428,10 +7922,21 @@
         return;
       }
 
+      const clearedIds = new Set();
       state.selectedSegments.forEach((seg) => {
         delete seg.customTypeId;
         delete seg.customTypeName;
         delete seg.customTypeColor;
+        clearedIds.add(String(seg.id));
+      });
+
+      // 同步 allSegments，避免後續查詢拿到舊類型
+      (state.allSegments || []).forEach((seg) => {
+        if (clearedIds.has(String(seg.id))) {
+          delete seg.customTypeId;
+          delete seg.customTypeName;
+          delete seg.customTypeColor;
+        }
       });
 
       // 關閉對話框
@@ -7676,6 +8181,311 @@
       }
     }
 
+    // ==================== macOS Dock Functions ====================
+
+    function initDock() {
+      const handlers = {
+        dockThemeToggle: () => { toggleDarkMode(); updateDockStates(); },
+        dockE2kToggle: () => {
+          state.e2kVisible = !state.e2kVisible;
+          const cb = document.getElementById('e2kVisibleToggle');
+          if (cb) cb.checked = state.e2kVisible;
+          scheduleRender();
+          updateDockStates();
+        },
+        dockLayerManage: () => { openLayerSelectModal(state.allLayers); },
+        dockCalcSettings: () => { openLayerCalcSettingsModal(); },
+        dockCenterlines: () => { toggleCenterlinesFromToolbar(); updateDockStates(); },
+        dockIdPoints: () => { toggleIdPointsFromToolbar(); updateDockStates(); },
+        dockCalculate: () => { calculateObjects(); },
+        dockStats: () => { calculateSelectedStats(); },
+        dockUndo: () => { undoTrackableAction(); },
+        dockRedo: () => { redoTrackableAction(); },
+      };
+
+      Object.entries(handlers).forEach(([id, handler]) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('click', () => {
+            dockBounce(id);
+            handler();
+          });
+        }
+      });
+
+      initDockMagnification();
+      initDockAutoHide();
+      updateDockStates();
+    }
+
+    function dockBounce(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('bouncing');
+      void el.offsetWidth; // force reflow
+      el.classList.add('bouncing');
+      setTimeout(() => el.classList.remove('bouncing'), 500);
+    }
+
+    function updateDockStates() {
+      // Theme icon: sun (light) or moon (dark)
+      const themeIcon = document.getElementById('dockThemeIcon');
+      const themeItem = document.getElementById('dockThemeToggle');
+      if (themeIcon && themeItem) {
+        if (state.darkMode) {
+          themeIcon.innerHTML = '<path d="M14.8 3.2a8.8 8.8 0 1 0 6 14.6 8 8 0 0 1-6.8-10.7 7.8 7.8 0 0 1 .8-3.9z" fill="rgba(255,255,255,0.9)" stroke="rgba(255,255,255,0.56)" stroke-width="0.8" />';
+          themeItem.classList.add('active');
+        } else {
+          themeIcon.innerHTML = '<circle cx="12" cy="12" r="4.5" /><path d="M12 2.75V4.75M12 19.25V21.25M4.75 12H2.75M21.25 12H19.25M5.74 5.74L7.16 7.16M16.84 16.84L18.26 18.26M5.74 18.26L7.16 16.84M16.84 7.16L18.26 5.74" />';
+          themeItem.classList.remove('active');
+        }
+      }
+
+      // E2K toggle
+      const e2kItem = document.getElementById('dockE2kToggle');
+      if (e2kItem) {
+        e2kItem.classList.toggle('active', state.e2kVisible && state.e2kId !== null);
+      }
+
+      // Centerlines
+      const clItem = document.getElementById('dockCenterlines');
+      if (clItem) clItem.classList.toggle('active', state.showCenterlines);
+
+      // ID Points
+      const idItem = document.getElementById('dockIdPoints');
+      if (idItem) idItem.classList.toggle('active', state.showIdentificationPoints);
+
+      setDockHistoryItemState('dockUndo', state.actionHistory.length > 0);
+      setDockHistoryItemState('dockRedo', state.actionFuture.length > 0);
+    }
+
+    /**
+     * Dock magnification:
+     * scales icon from bottom-center, pushes siblings to avoid overlap,
+     * and expands dock padding so moved icons are still fully covered.
+     */
+    function initDockMagnification() {
+      const dock = document.getElementById('dock');
+      if (!dock) return;
+
+      let iconSize = 50;
+      const MAX_SCALE_DELTA = 0.42;
+      const MAX_LIFT = 14;
+      const EFFECT_RADIUS = 145;
+
+      let rafId = null;
+      let lastPointerX = null;
+
+      function syncDockMetrics() {
+        const dockStyle = getComputedStyle(dock);
+        iconSize = parseFloat(dockStyle.getPropertyValue('--dock-icon-size')) || 50;
+      }
+
+      function getVisibleDockItems() {
+        return Array.from(dock.querySelectorAll('.dock-item')).filter((item) => {
+          const style = getComputedStyle(item);
+          return style.display !== 'none' && style.visibility !== 'hidden';
+        });
+      }
+
+      function applyDockMagnification(pointerX) {
+        const items = getVisibleDockItems();
+        if (!items.length) return;
+
+        const scales = [];
+        const factors = [];
+        const baseCenters = [];
+        const baseSteps = [];
+        let anchorIndex = 0;
+        let anchorFactor = -1;
+
+        items.forEach((item, index) => {
+          const shift = parseFloat(item.style.getPropertyValue('--dock-shift')) || 0;
+          const rect = item.getBoundingClientRect();
+          const currentCenter = rect.left + rect.width / 2;
+          const baseCenter = currentCenter - shift;
+
+          const dist = Math.abs(pointerX - currentCenter);
+          const factor = dist < EFFECT_RADIUS
+            ? 0.5 * (1 + Math.cos(Math.PI * dist / EFFECT_RADIUS))
+            : 0;
+          const scale = 1 + (MAX_SCALE_DELTA * factor);
+
+          factors.push(factor);
+          scales.push(scale);
+          baseCenters.push(baseCenter);
+
+          if (index > 0) {
+            baseSteps.push(baseCenter - baseCenters[index - 1]);
+          }
+
+          if (factor > anchorFactor) {
+            anchorFactor = factor;
+            anchorIndex = index;
+          }
+        });
+
+        const halfExtraWidths = scales.map((scale) => (iconSize * (scale - 1)) / 2);
+        const targetCenters = [...baseCenters];
+
+        for (let i = anchorIndex + 1; i < items.length; i += 1) {
+          const baseStep = baseSteps[i - 1];
+          const minCenter =
+            targetCenters[i - 1] +
+            baseStep +
+            halfExtraWidths[i - 1] +
+            halfExtraWidths[i];
+          if (targetCenters[i] < minCenter) {
+            targetCenters[i] = minCenter;
+          }
+        }
+
+        for (let i = anchorIndex - 1; i >= 0; i -= 1) {
+          const baseStep = baseSteps[i];
+          const maxCenter =
+            targetCenters[i + 1] -
+            (baseStep + halfExtraWidths[i] + halfExtraWidths[i + 1]);
+          if (targetCenters[i] > maxCenter) {
+            targetCenters[i] = maxCenter;
+          }
+        }
+
+        let baseMinLeft = Number.POSITIVE_INFINITY;
+        let baseMaxRight = Number.NEGATIVE_INFINITY;
+        let movedMinLeft = Number.POSITIVE_INFINITY;
+        let movedMaxRight = Number.NEGATIVE_INFINITY;
+
+        items.forEach((item, index) => {
+          const baseCenter = baseCenters[index];
+          const targetCenter = targetCenters[index];
+          const shift = targetCenter - baseCenter;
+          const scale = scales[index];
+          const lift = MAX_LIFT * factors[index];
+
+          item.style.setProperty('--dock-shift', `${shift.toFixed(2)}px`);
+          item.style.setProperty('--dock-scale', scale.toFixed(4));
+          item.style.setProperty('--dock-lift', `${lift.toFixed(2)}px`);
+
+          const baseHalf = iconSize / 2;
+          const movedHalf = (iconSize * scale) / 2;
+
+          baseMinLeft = Math.min(baseMinLeft, baseCenter - baseHalf);
+          baseMaxRight = Math.max(baseMaxRight, baseCenter + baseHalf);
+          movedMinLeft = Math.min(movedMinLeft, targetCenter - movedHalf);
+          movedMaxRight = Math.max(movedMaxRight, targetCenter + movedHalf);
+        });
+
+        const extraLeft = Math.max(0, baseMinLeft - movedMinLeft);
+        const extraRight = Math.max(0, movedMaxRight - baseMaxRight);
+        dock.style.setProperty('--dock-extra-left', `${extraLeft.toFixed(2)}px`);
+        dock.style.setProperty('--dock-extra-right', `${extraRight.toFixed(2)}px`);
+      }
+
+      function scheduleMagnification(pointerX) {
+        lastPointerX = pointerX;
+        if (rafId !== null) return;
+        rafId = requestAnimationFrame(() => {
+          rafId = null;
+          if (lastPointerX == null) return;
+          applyDockMagnification(lastPointerX);
+        });
+      }
+
+      function resetDockMagnification() {
+        lastPointerX = null;
+        dock.querySelectorAll('.dock-item').forEach((item) => {
+          item.style.setProperty('--dock-shift', '0px');
+          item.style.setProperty('--dock-scale', '1');
+          item.style.setProperty('--dock-lift', '0px');
+        });
+        dock.style.setProperty('--dock-extra-left', '0px');
+        dock.style.setProperty('--dock-extra-right', '0px');
+      }
+
+      syncDockMetrics();
+      dock.addEventListener('mouseenter', syncDockMetrics);
+      dock.addEventListener('mousemove', (e) => scheduleMagnification(e.clientX));
+      dock.addEventListener('mouseleave', resetDockMagnification);
+
+      window.addEventListener('resize', () => {
+        syncDockMetrics();
+        if (lastPointerX == null) {
+          resetDockMagnification();
+        } else {
+          scheduleMagnification(lastPointerX);
+        }
+      });
+    }
+
+    function initDockAutoHide() {
+      const container = document.getElementById('dockContainer');
+      if (!container) return;
+      let hideTimer = null;
+
+      document.addEventListener('mousemove', (e) => {
+        if (e.clientY > window.innerHeight - 14) {
+          container.classList.add('dock-visible');
+          clearTimeout(hideTimer);
+        }
+      });
+
+      container.addEventListener('mouseleave', () => {
+        hideTimer = setTimeout(() => {
+          container.classList.remove('dock-visible');
+        }, 800);
+      });
+
+      container.addEventListener('mouseenter', () => {
+        clearTimeout(hideTimer);
+      });
+    }
+
+    // Show dock items after DXF layers loaded
+    function showDockItemsAfterDxfLoad() {
+      const lm = document.getElementById('dockLayerManage');
+      const cs = document.getElementById('dockCalcSettings');
+      if (lm) lm.style.display = '';
+      if (cs) cs.style.display = '';
+    }
+
+    // Show/hide E2K dock item
+    function showDockE2kToggle() {
+      const el = document.getElementById('dockE2kToggle');
+      if (el) el.style.display = '';
+      updateDockStates();
+    }
+    function hideDockE2kToggle() {
+      const el = document.getElementById('dockE2kToggle');
+      if (el) el.style.display = 'none';
+      updateDockStates();
+    }
+
+    // Floating info helpers
+    function showDockFloatInfo(text) {
+      const el = document.getElementById('dockFloatInfo');
+      const textEl = document.getElementById('dockFloatText');
+      const progEl = document.getElementById('dockFloatProgress');
+      if (!el || !textEl) return;
+      textEl.textContent = text;
+      if (progEl) progEl.style.display = 'none';
+      el.classList.add('visible');
+    }
+    function showDockFloatProgress(text, percent) {
+      const el = document.getElementById('dockFloatInfo');
+      const textEl = document.getElementById('dockFloatText');
+      const progEl = document.getElementById('dockFloatProgress');
+      const fillEl = document.getElementById('dockFloatProgressFill');
+      if (!el || !textEl) return;
+      textEl.textContent = text;
+      if (progEl) progEl.style.display = 'block';
+      if (fillEl) fillEl.style.width = percent + '%';
+      el.classList.add('visible');
+    }
+    function hideDockFloatInfo() {
+      const el = document.getElementById('dockFloatInfo');
+      if (el) el.classList.remove('visible');
+    }
+
     // 初始化
     init();
   </script>
@@ -7771,11 +8581,15 @@
       // ==================== Canvas Theme Logic ====================
       // Override the global toggleDarkMode function
       window.toggleDarkMode = function () {
-        const switchEl = document.getElementById('darkModeSwitch');
         const canvasWrapper = document.getElementById('canvasContainer');
-        if (!switchEl || !canvasWrapper) return;
+        if (!canvasWrapper) return;
 
-        const isDark = switchEl.checked;
+        // Toggle state
+        if (typeof state !== 'undefined') {
+          state.darkMode = !state.darkMode;
+        }
+
+        const isDark = (typeof state !== 'undefined') ? state.darkMode : !document.body.classList.contains('dark-mode');
 
         // 同步 body class (aciToHex 等函數依賴此 class 判斷模式)
         document.body.classList.toggle("dark-mode", isDark);
@@ -7783,16 +8597,17 @@
         if (isDark) {
           canvasWrapper.classList.add('canvas-dark');
           canvasWrapper.classList.remove('canvas-light');
-          if (typeof state !== 'undefined') {
-            state.darkMode = true;
-          }
         } else {
           canvasWrapper.classList.add('canvas-light');
           canvasWrapper.classList.remove('canvas-dark');
-          if (typeof state !== 'undefined') {
-            state.darkMode = false;
-          }
         }
+
+        // Sync hidden checkbox for backward compat
+        const switchEl = document.getElementById('darkModeSwitch');
+        if (switchEl) switchEl.checked = isDark;
+
+        // Sync dock icon
+        if (typeof updateDockStates === 'function') updateDockStates();
 
         // Force re-render to update line colors if they depend on theme
         if (typeof render === 'function') {
@@ -7801,11 +8616,18 @@
         }
       };
 
-      // Initialize Theme State
-      const switchEl = document.getElementById('darkModeSwitch');
-      if (switchEl) {
-        // Apply initial state
-        window.toggleDarkMode();
+      // Initialize Theme State — apply initial state based on body class
+      if (typeof state !== 'undefined') {
+        const isDark = document.body.classList.contains('dark-mode');
+        state.darkMode = isDark;
+        const cw = document.getElementById('canvasContainer');
+        if (cw) {
+          cw.classList.toggle('canvas-dark', isDark);
+          cw.classList.toggle('canvas-light', !isDark);
+        }
+        const sw = document.getElementById('darkModeSwitch');
+        if (sw) sw.checked = isDark;
+        if (typeof updateDockStates === 'function') updateDockStates();
       }
     });
   </script>

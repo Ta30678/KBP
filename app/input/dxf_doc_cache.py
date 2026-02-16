@@ -69,7 +69,7 @@ class DXFDocumentCache:
             # 更新訪問時間（LRU）
             entry['last_access'] = time.time()
             
-            print(f"[DXFDocCache] ✓ 快取命中: {os.path.basename(filepath)} (年齡: {age:.1f}秒)")
+            print(f"[DXFDocCache] OK - 快取命中: {os.path.basename(filepath)} (年齡: {age:.1f}秒)")
             return entry['doc']
     
     def set(self, filepath: str, doc: Any) -> None:
@@ -94,7 +94,7 @@ class DXFDocumentCache:
                 'last_access': time.time()
             }
             
-            print(f"[DXFDocCache] ✓ 已快取: {os.path.basename(filepath)}")
+            print(f"[DXFDocCache] OK - 已快取: {os.path.basename(filepath)}")
     
     def _evict_oldest(self) -> None:
         """移除最久未訪問的快取項目"""

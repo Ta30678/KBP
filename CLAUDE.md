@@ -44,6 +44,8 @@ Edit [config/config.json](config/config.json) (NOT root-level `config.json`). Ke
 - `performance`: Multiprocessing workers, numpy toggle, large file thresholds
 - `cache`: Parse result caching (TTL, max size)
 - `canvas`: LOD thresholds, viewport margin, drag sample rate
+- `collinear_detection`: Distance/angle tolerance, min overlap
+- `centerline`: Auto-break, merge overlaps, custom tolerance
 
 ## Architecture
 
@@ -116,16 +118,17 @@ Project (專案) → Building (棟) → Floor (樓層) → WallCategory (牆類�
 
 #### Data Layer
 
-**[database.py](app/data/database.py)** - SQLite with virtual merging support (original DXF data never modified).
+**[database.py](app/data/database.py)** - SQLite with virtual merging support (original DXF data never modified). Includes `_migrate_database()` for schema evolution (graceful ALTER TABLE with column existence checks).
 
 #### Frontend
 
-**[static/index.html](static/index.html)** (~7700 lines) - Single-page application with:
+**[static/index.html](static/index.html)** (~8200 lines) - Single-page application with:
 - HTML5 Canvas rendering of DXF segments with pan/zoom/multi-select
 - Layer visibility toggle, color-coded by wall category
 - E2K overlay: beams, columns, axis grids with story selector
 - Identification points display
 - E2K/DXF coordinate alignment via correction factors
+- Calculation batches system for centerline statistics
 
 **Canvas coordinate system** (critical for rendering work):
 - DXF screen position: `rawDxf * scale * zoom + panX`
@@ -164,7 +167,7 @@ All endpoints return: `{"success": true, "data": {...}}` or `{"success": false, 
 
 | Category | Examples |
 |----------|---------|
-| File Processing | `POST /api/upload`, `POST /api/parse` |
+| File Processing | `POST /api/upload`, `POST /api/parse`, `POST /api/parse-local` |
 | E2K Processing | `POST /api/upload-e2k`, `GET /api/e2k/<id>/stories`, `GET /api/e2k/<id>/elements` |
 | Hierarchy CRUD | `/api/projects`, `/api/projects/<id>/buildings`, `/api/buildings/<id>/floors`, `/api/projects/<id>/categories` |
 | Layer Processing | `POST /api/projects/<id>/load-layers` (multiprocess on-demand) |
@@ -184,7 +187,7 @@ Original DXF data is never modified:
 ### Core Tables
 `projects` → `buildings` → `floors` → `wall_categories` → `wall_segments` → `parallel_groups` / `centerlines` / `collinear_merge_records`
 
-Additional: `layer_mappings`, `identification_points`, `dxf_raw_entities` (stream parser), `edit_history` (future undo/redo)
+Additional: `layer_mappings`, `identification_points`, `dxf_raw_entities` (stream parser), `calculation_batches`, `calculated_centerlines`, `calculated_centerline_details`, `uncovered_segments`, `centerline_nodes`, `edit_history` (future undo/redo)
 
 ## Import Paths
 
@@ -218,12 +221,15 @@ KBJ/
 └── skills-main/            # Unrelated to this project
 ```
 
-## Important Notes
+## Important Notes & Gotchas
 
+- **Windows CP950 encoding**: Do NOT use Unicode symbols (`✓`, `✗`, etc.) in `print()` statements — they crash on Windows with `UnicodeEncodeError` since the terminal uses CP950. Use ASCII equivalents like `[OK]`, `[FAIL]`.
+- **`secure_filename` strips Chinese**: Werkzeug's `secure_filename()` removes Chinese characters. Upload handler must fallback to timestamp-based names when the result has no file extension.
 - **Config path**: `config/config.json` (inside `config/` directory, not root)
 - **File paths**: Use `os.path.join()` for cross-platform compatibility
 - **DXF parsing fallback**: UTF-8 → CP950 → GBK → auto-recovery. Re-save as DXF 2018 if parsing fails.
 - **Float precision**: Use configured decimal places from INSUNITS
 - **Database growth**: Can reach 3.8GB on large projects; consider cleanup
 - **INSUNITS=0 pitfall**: `scale=1`, treats DXF coords as meters. Real mm drawings create 1000x mismatch.
+- **Frontend missing HTML elements**: Some JS functions reference DOM elements (`buildingFilter`, `floorFilter`, `categoryFilter`, `propertiesPanel`) that don't exist in HTML. Always add null guards when accessing these.
 - **Ignore**: [skills-main/](skills-main/) is unrelated to this project

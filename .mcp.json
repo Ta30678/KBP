@@ -32,15 +32,6 @@
         "--db-path",
         "C:/Users/User/data.db"
       ]
-    },
-    "chrome-devtools": {
-      "command": "cmd",
-      "args": [
-        "/c",
-        "npx",
-        "-y",
-        "chrome-devtools-mcp@latest"
-      ]
     }
   }
 }

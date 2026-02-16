@@ -5,6 +5,7 @@ Flask API Backend for Wall Quantity Calculator
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from werkzeug.utils import secure_filename
+import builtins
 import os
 import sys
 import json
@@ -20,6 +21,19 @@ from app.input.dxf_parser import DXFParser
 from app.business.wall_merger import WallMerger, CenterlineCalculator, parallel_groups_to_dict
 from app.business.geometry_utils import find_collinear_groups_by_layer, merge_collinear_chain, LineSegment
 from app.input.e2k_parser import E2KParser
+
+
+def safe_print(*args, **kwargs):
+    """Best-effort print: never let stdout/stderr errors break API requests."""
+    try:
+        builtins.print(*args, **kwargs)
+    except (BrokenPipeError, OSError, ValueError, UnicodeError):
+        pass
+
+
+# Keep existing print-based diagnostics, but prevent print failures from causing 500s.
+print = safe_print
+
 
 # Load configuration
 config_path = os.path.join(project_root, 'config', 'config.json')
@@ -149,18 +163,24 @@ def upload_file():
     """上傳 DXF 檔案"""
     if 'file' not in request.files:
         return jsonify({"success": False, "error": "沒有選擇檔案"}), 400
-    
+
     file = request.files['file']
     if file.filename == '':
         return jsonify({"success": False, "error": "沒有選擇檔案"}), 400
-    
+
     if not allowed_file(file.filename):
         return jsonify({"success": False, "error": "不支援的檔案格式"}), 400
-    
+
+    # secure_filename 會移除中文字元，改用自訂安全化邏輯
     filename = secure_filename(file.filename)
+    if not filename or '.' not in filename:
+        # secure_filename 去掉了所有中文字元和副檔名，使用時間戳作為檔名
+        import time
+        ext = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else 'dxf'
+        filename = f"upload_{int(time.time())}.{ext}"
     filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
     file.save(filepath)
-    
+
     return jsonify({
         "success": True,
         "filename": filename,
@@ -306,33 +326,39 @@ def parse_dxf():
     project_name = data.get('project_name', '未命名專案')
 
     if not filepath or not os.path.exists(filepath):
-        return jsonify({"success": False, "error": "檔案不存在"}), 400
+        print(f"[parse_dxf] 檔案不存在: {filepath}")
+        return jsonify({"success": False, "error": f"檔案不存在: {filepath}"}), 400
 
     # 檢查檔案大小，決定使用哪種解析模式
     file_size_mb = os.path.getsize(filepath) / 1024 / 1024
     large_file_threshold_mb = config.get('performance', {}).get('large_file_threshold_mb', 30)
-    
+
     start_time = time.time()
     parser = DXFParser(filepath)
-    
-    if file_size_mb > large_file_threshold_mb:
-        # 大檔案使用輕量級模式（只解析 HEADER + TABLES，跳過 ENTITIES）
-        print(f"[parse_dxf] 檔案 {file_size_mb:.1f} MB > {large_file_threshold_mb} MB，使用輕量級模式")
-        if not parser.load_lightweight():
-            # 輕量級模式失敗，回退到完整載入
-            print("[parse_dxf] 輕量級模式失敗，嘗試完整載入...")
+
+    try:
+        if file_size_mb > large_file_threshold_mb:
+            # 大檔案使用輕量級模式（只解析 HEADER + TABLES，跳過 ENTITIES）
+            print(f"[parse_dxf] 檔案 {file_size_mb:.1f} MB > {large_file_threshold_mb} MB，使用輕量級模式")
+            if not parser.load_lightweight():
+                # 輕量級模式失敗，回退到完整載入
+                print("[parse_dxf] 輕量級模式失敗，嘗試完整載入...")
+                if not parser.load():
+                    return jsonify({"success": False, "error": "無法解析 DXF 檔案"}), 400
+                layers = parser.extract_layers()
+            else:
+                # 輕量級模式成功，圖層已在 parser.layers 中
+                layers = parser.layers
+        else:
+            # 小檔案使用完整載入（支援更多功能）
+            print(f"[parse_dxf] 檔案 {file_size_mb:.1f} MB，使用標準模式")
             if not parser.load():
                 return jsonify({"success": False, "error": "無法解析 DXF 檔案"}), 400
             layers = parser.extract_layers()
-        else:
-            # 輕量級模式成功，圖層已在 parser.layers 中
-            layers = parser.layers
-    else:
-        # 小檔案使用完整載入（支援更多功能）
-        print(f"[parse_dxf] 檔案 {file_size_mb:.1f} MB，使用標準模式")
-        if not parser.load():
-            return jsonify({"success": False, "error": "無法解析 DXF 檔案"}), 400
-        layers = parser.extract_layers()
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"success": False, "error": f"解析 DXF 時發生錯誤: {str(e)}"}), 400
     
     elapsed = time.time() - start_time
 
@@ -1678,6 +1704,7 @@ def calculate_objects(project_id):
             uncovered = result.get('uncovered_segments', [])
             summary = result.get('summary', {})
             by_layer = result.get('by_layer', [])
+            merged_segments = result.get('merged_segments', []) or []
 
             def _to_int(value):
                 try:
@@ -1685,14 +1712,67 @@ def calculate_objects(project_id):
                 except (TypeError, ValueError):
                     return None
 
+            def _dedupe_int_ids(values):
+                seen = set()
+                output = []
+                for value in values or []:
+                    parsed = _to_int(value)
+                    if parsed is None or parsed in seen:
+                        continue
+                    seen.add(parsed)
+                    output.append(parsed)
+                return output
+
+            # 共線合併會產生新的 segment id，這裡先建立映射回原始 source ids。
+            source_ids_by_segment_id = {}
+            for seg in merged_segments:
+                merged_id = _to_int(seg.get('id'))
+                if merged_id is None:
+                    continue
+                source_ids = _dedupe_int_ids(seg.get('source_ids'))
+                if not source_ids:
+                    source_ids = [merged_id]
+                source_ids_by_segment_id[merged_id] = source_ids
+
+            # 補上未合併線段，保證每個 segment id 都能回推來源。
+            for seg in segments:
+                seg_id = _to_int(seg.get('id'))
+                if seg_id is not None and seg_id not in source_ids_by_segment_id:
+                    source_ids_by_segment_id[seg_id] = [seg_id]
+
+            def _resolve_source_ids(segment_id):
+                seg_id = _to_int(segment_id)
+                if seg_id is None:
+                    return []
+                return source_ids_by_segment_id.get(seg_id, [seg_id])
+
+            def _pick_display_source_id(segment_id):
+                source_ids = _resolve_source_ids(segment_id)
+                if not source_ids:
+                    return _to_int(segment_id)
+                # 若有指派類型，優先挑被指派的來源 ID，讓顯示/命名一致。
+                for sid in source_ids:
+                    if sid in assigned_type_map:
+                        return sid
+                return source_ids[0]
+
             def _resolve_assigned_type_name(source_1_id, source_2_id):
-                seg1_id = _to_int(source_1_id)
-                seg2_id = _to_int(source_2_id)
-                name1 = assigned_type_map.get(seg1_id) if seg1_id is not None else None
-                name2 = assigned_type_map.get(seg2_id) if seg2_id is not None else None
-                if name1 and name2:
-                    return name1
-                return name1 or name2 or None
+                source_1_ids = _resolve_source_ids(source_1_id)
+                source_2_ids = _resolve_source_ids(source_2_id)
+
+                names_1 = [assigned_type_map[sid] for sid in source_1_ids if sid in assigned_type_map]
+                names_2 = [assigned_type_map[sid] for sid in source_2_ids if sid in assigned_type_map]
+
+                if names_1 and names_2:
+                    for name in names_1:
+                        if name in names_2:
+                            return name
+                    return names_1[0]
+                if names_1:
+                    return names_1[0]
+                if names_2:
+                    return names_2[0]
+                return None
 
             def _build_by_layer_summary(centerline_rows, uncovered_rows):
                 grouped = {}
@@ -1722,21 +1802,55 @@ def calculate_objects(project_id):
                     grouped[layer_name]['uncovered_length'] += float(seg.get('length') or 0)
                 return list(grouped.values())
 
-            if assigned_type_map:
-                for cl in centerlines:
-                    assigned_name = _resolve_assigned_type_name(
-                        cl.get('source_segment_1_id'),
-                        cl.get('source_segment_2_id')
-                    )
+            # 先把中心線/未配對線段來源 ID 正規化回原始 segment id（避免前端吃到 900000+ 合併 ID）。
+            for cl in centerlines:
+                source_1_raw = cl.get('source_segment_1_id')
+                source_2_raw = cl.get('source_segment_2_id')
+                source_1_ids = _resolve_source_ids(source_1_raw)
+                source_2_ids = _resolve_source_ids(source_2_raw)
+
+                display_source_1_id = _pick_display_source_id(source_1_raw)
+                display_source_2_id = _pick_display_source_id(source_2_raw)
+
+                if display_source_1_id is not None:
+                    cl['source_segment_1_id'] = display_source_1_id
+                if display_source_2_id is not None:
+                    cl['source_segment_2_id'] = display_source_2_id
+                if display_source_1_id is not None and display_source_2_id is not None:
+                    cl['source_pair'] = [display_source_1_id, display_source_2_id]
+
+                if source_1_ids:
+                    cl['source_segment_1_ids'] = source_1_ids
+                if source_2_ids:
+                    cl['source_segment_2_ids'] = source_2_ids
+
+                if assigned_type_map:
+                    assigned_name = _resolve_assigned_type_name(source_1_raw, source_2_raw)
                     if assigned_name:
                         cl['layer'] = assigned_name
-                for seg in uncovered:
-                    seg_id = _to_int(seg.get('id'))
-                    if seg_id is None:
-                        seg_id = _to_int(seg.get('segment_id'))
-                    assigned_name = assigned_type_map.get(seg_id) if seg_id is not None else None
+
+            for seg in uncovered:
+                seg_id_raw = seg.get('id')
+                if seg_id_raw is None:
+                    seg_id_raw = seg.get('segment_id')
+
+                source_ids = _resolve_source_ids(seg_id_raw)
+                if source_ids:
+                    seg['source_ids'] = source_ids
+                    display_seg_id = _pick_display_source_id(seg_id_raw)
+                    if display_seg_id is not None:
+                        seg['id'] = display_seg_id
+                        seg['segment_id'] = display_seg_id
+
+                if assigned_type_map:
+                    assigned_name = next(
+                        (assigned_type_map[sid] for sid in source_ids if sid in assigned_type_map),
+                        None
+                    )
                     if assigned_name:
                         seg['layer'] = assigned_name
+
+            if assigned_type_map:
                 by_layer = _build_by_layer_summary(centerlines, uncovered)
 
             batch_record_id = db.save_calculation_batch(
@@ -1779,9 +1893,15 @@ def calculate_objects(project_id):
         import traceback
         error_msg = f'計算物件時發生錯誤: {str(e)}'
         print(f"[calculate_objects] 錯誤: {error_msg}", flush=True)
-        traceback.print_exc()
-        sys.stdout.flush()
-        sys.stderr.flush()
+        try:
+            traceback.print_exc()
+        except (BrokenPipeError, OSError, ValueError, UnicodeError):
+            pass
+        for stream in (sys.stdout, sys.stderr):
+            try:
+                stream.flush()
+            except (BrokenPipeError, OSError, ValueError, UnicodeError):
+                pass
         return jsonify({
             'success': False,
             'error': error_msg

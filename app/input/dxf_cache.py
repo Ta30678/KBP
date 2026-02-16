@@ -99,7 +99,7 @@ class DXFCache:
             with open(cache_path, 'rb') as f:
                 data = pickle.load(f)
 
-            print(f"[DXFCache] ✓ 快取命中: {cache_type} (年齡: {cache_age / 3600:.1f}小時)")
+            print(f"[DXFCache] OK - 快取命中: {cache_type} (年齡: {cache_age / 3600:.1f}小時)")
             return data
 
         except Exception as e:
@@ -134,7 +134,7 @@ class DXFCache:
                 pickle.dump(data, f, protocol=pickle.HIGHEST_PROTOCOL)
 
             file_size = os.path.getsize(cache_path) / (1024 * 1024)  # MB
-            print(f"[DXFCache] ✓ 快取已儲存: {cache_type} ({file_size:.2f} MB)")
+            print(f"[DXFCache] OK - 快取已儲存: {cache_type} ({file_size:.2f} MB)")
 
             # 檢查快取總大小
             self._cleanup_old_caches()
@@ -173,7 +173,7 @@ class DXFCache:
             return cached_data
 
         # 快取未命中, 計算資料
-        print(f"[DXFCache] ✗ 快取未命中: {cache_type}, 開始計算...")
+        print(f"[DXFCache] MISS - 快取未命中: {cache_type}, 開始計算...")
         data = compute_func(*args, **kwargs)
 
         # 儲存到快取

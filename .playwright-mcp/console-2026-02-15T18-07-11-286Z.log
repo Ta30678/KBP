@@ -1,0 +1,5 @@
+[     370ms] TypeError: Cannot set properties of null (setting 'innerHTML')
+    at updateCategoryFilter (http://localhost:5000/:6095:24)
+    at loadDefaultCategories (http://localhost:5000/:1671:7)
+    at init (http://localhost:5000/:1615:7)
+    at http://localhost:5000/:7877:5

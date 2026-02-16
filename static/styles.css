@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Wall Calculator - Design System
  * UI/UX Pro Max Redesign
  * 
@@ -124,7 +124,8 @@
   --statusbar-height: 36px;
   /* ===== Canvas/Grid ===== */
   --grid-color: rgba(51, 65, 85, 0.5);
-  --canvas-bg: #0d1421;
+  --canvas-bg: #000000;
+  --canvas-bg-light: #ffffff;
   /* ===== Apple Glass Design Tokens ===== */
   --glass-bg: rgba(255, 255, 255, 0.72);
   --glass-bg-heavy: rgba(255, 255, 255, 0.85);
@@ -191,7 +192,7 @@ body {
   transition: background-color var(--transition-normal);
 }
 .canvas-wrapper.canvas-light {
-  background-color: #f0f4f8 !important; /* Light engineering grid bg */
+  background-color: #ffffff !important; /* Pure light canvas background */
   --grid-color: rgba(0, 0, 0, 0.1);
 }
 .canvas-wrapper.canvas-dark {
@@ -1801,20 +1802,26 @@ h6 {
   font-size: var(--text-xs);
   color: var(--text-muted);
 }
-/* ==================== Sidebar iOS Liquid Upgrade ==================== */
+/* ==================== Sidebar iOS 26 Liquid Glass Upgrade ==================== */
 .sidebar {
   color: #152447;
-  background:
-    linear-gradient(168deg, rgba(255, 255, 255, 0.82) 0%, rgba(236, 244, 255, 0.56) 42%, rgba(214, 227, 247, 0.42) 100%);
-  border-right: 1px solid rgba(255, 255, 255, 0.58);
-  backdrop-filter: blur(42px) saturate(235%) contrast(108%);
-  -webkit-backdrop-filter: blur(42px) saturate(235%) contrast(108%);
+  background: rgba(255, 255, 255, 0.1);
+  border-right: none;
+  backdrop-filter: blur(2px) url(#liquid_glass_filter);
+  -webkit-backdrop-filter: blur(2px) url(#liquid_glass_filter);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.32),
-    0 0 0 1px rgba(255, 255, 255, 0.24),
-    10px 0 30px rgba(10, 24, 52, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18),
+    inset 6px 6px 16px rgba(255, 255, 255, 0.12),
+    0 10px 28px rgba(0, 0, 0, 0.35);
   overflow: hidden;
+}
+@supports not (backdrop-filter: blur(2px) url(#liquid_glass_filter)) {
+  .sidebar {
+    background: linear-gradient(168deg, rgba(255, 255, 255, 0.82) 0%, rgba(236, 244, 255, 0.56) 42%, rgba(214, 227, 247, 0.42) 100%);
+    backdrop-filter: blur(42px) saturate(235%) contrast(108%);
+    -webkit-backdrop-filter: blur(42px) saturate(235%) contrast(108%);
+  }
 }
 .sidebar::before,
 .sidebar::after {
@@ -2386,10 +2393,547 @@ h6 {
   .sidebar,
   .toolbar,
   .statusbar,
-  .sidebar-toggle {
+  .sidebar-toggle,
+  .dock-container,
+  .dock-trigger {
     display: none !important;
   }
   .main-content {
     margin-left: 0 !important;
   }
+}
+
+/* ==================== macOS Dock (iOS 26 Liquid Glass) ==================== */
+
+/* Invisible trigger zone at bottom of screen */
+.dock-trigger {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+  z-index: 349;
+}
+
+/* Dock container — auto-hides off screen */
+.dock-container {
+  position: fixed;
+  bottom: calc(var(--statusbar-height) + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(calc(100% + 30px));
+  z-index: 350;
+  pointer-events: none;
+  transition: transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              opacity 350ms ease;
+  opacity: 0;
+}
+
+/* Show dock on trigger hover, self hover, or JS class */
+.dock-trigger:hover ~ .dock-container,
+.dock-container:hover,
+.dock-container.dock-visible {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Dock bar — liquid glass */
+.dock {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(2px) url(#liquid_glass_filter);
+  -webkit-backdrop-filter: blur(2px) url(#liquid_glass_filter);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18),
+    inset 6px 6px 16px rgba(255, 255, 255, 0.12),
+    0 10px 28px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+  transition: padding 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@supports not (backdrop-filter: blur(2px) url(#liquid_glass_filter)) {
+  .dock {
+    background: rgba(255, 255, 255, 0.25);
+    backdrop-filter: blur(40px) saturate(200%);
+    -webkit-backdrop-filter: blur(40px) saturate(200%);
+  }
+}
+
+/* Separator between icon groups */
+.dock-separator {
+  width: 1px;
+  height: 36px;
+  background: rgba(255, 255, 255, 0.3);
+  margin: 0 4px;
+  align-self: center;
+  flex-shrink: 0;
+  transition: height 200ms ease;
+}
+
+/* Dock item — flex child that sizes to content */
+.dock-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* Icon tile — rounded square with gradient */
+.dock-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              height 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Glass highlight overlay */
+.dock-icon::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0) 50%);
+  pointer-events: none;
+}
+
+.dock-icon svg {
+  width: 26px;
+  height: 26px;
+  stroke: white;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.2));
+  transition: width 180ms ease, height 180ms ease;
+}
+
+/* ===== Per-Icon Gradient Backgrounds ===== */
+.dock-icon--theme {
+  background: linear-gradient(135deg, #FF9500, #FF5E3A);
+  box-shadow: 0 4px 12px rgba(255, 149, 0, 0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+.dock-icon--e2k {
+  background: linear-gradient(135deg, #AF52DE, #5856D6);
+  box-shadow: 0 4px 12px rgba(88, 86, 214, 0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+.dock-icon--layers {
+  background: linear-gradient(135deg, #30D158, #248A3D);
+  box-shadow: 0 4px 12px rgba(48, 209, 88, 0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+.dock-icon--settings {
+  background: linear-gradient(135deg, #FF9F0A, #FF6723);
+  box-shadow: 0 4px 12px rgba(255, 159, 10, 0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+.dock-icon--centerlines {
+  background: linear-gradient(135deg, #FF375F, #D70015);
+  box-shadow: 0 4px 12px rgba(255, 55, 95, 0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+.dock-icon--idpoints {
+  background: linear-gradient(135deg, #787AFF, #5856D6);
+  box-shadow: 0 4px 12px rgba(120, 122, 255, 0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+.dock-icon--calculate {
+  background: linear-gradient(135deg, #5AC8FA, #0040DD);
+  box-shadow: 0 4px 12px rgba(0, 122, 255, 0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+.dock-icon--stats {
+  background: linear-gradient(135deg, #64D2FF, #00A09A);
+  box-shadow: 0 4px 12px rgba(0, 199, 190, 0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+
+/* ===== Tooltip (appears above icon on hover) ===== */
+.dock-item::before {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  padding: 5px 12px;
+  background: rgba(30, 30, 30, 0.85);
+  backdrop-filter: blur(12px);
+  color: white;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 8px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 150ms ease, transform 150ms ease;
+  pointer-events: none;
+  z-index: 10;
+}
+.dock-item:hover::before {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ===== Active/Toggle State Indicator (dot below icon) ===== */
+.dock-item.active::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  background: white;
+  border-radius: 50%;
+  margin-top: 4px;
+  box-shadow: 0 0 6px rgba(255,255,255,0.6);
+  flex-shrink: 0;
+}
+
+/* ===== Click Bounce Animation ===== */
+@keyframes dock-bounce {
+  0%   { transform: scale(1); }
+  20%  { transform: scale(0.88); }
+  50%  { transform: scale(1.08); }
+  70%  { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+.dock-item.bouncing .dock-icon {
+  animation: dock-bounce 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ===== Disabled State ===== */
+.dock-item.disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* ===== Dark Mode Dock Adjustments ===== */
+body.dark-mode .dock {
+  background: rgba(40, 40, 50, 0.15);
+}
+body.dark-mode .dock-separator {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* ===== Floating Info (above dock) ===== */
+.dock-float-info {
+  position: fixed;
+  bottom: calc(var(--statusbar-height) + 80px);
+  left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  background: rgba(30, 30, 40, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: white;
+  padding: 10px 20px;
+  border-radius: 14px;
+  font-size: 13px;
+  z-index: 348;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  min-width: 200px;
+  text-align: center;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+}
+.dock-float-info.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+.dock-float-progress-track {
+  height: 3px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+.dock-float-progress-fill {
+  height: 100%;
+  background: var(--apple-blue, #007AFF);
+  border-radius: 2px;
+  transition: width 300ms cubic-bezier(0.25, 0.1, 0.25, 1);
+  width: 0%;
+}
+
+/* ==================== Reimplemented Dock + Sidebar (Final Override) ==================== */
+
+/* Dock reimplementation: equal spacing + iOS liquid-glass feel */
+.dock {
+  --dock-icon-size: 54px;
+  --dock-gap: 8px;
+  --dock-pad-y: 10px;
+  --dock-pad-x: 14px;
+  --dock-extra-left: 0px;
+  --dock-extra-right: 0px;
+  --dock-ease: cubic-bezier(0.22, 0.82, 0.24, 1);
+  position: relative;
+  gap: var(--dock-gap);
+  padding:
+    var(--dock-pad-y)
+    calc(var(--dock-pad-x) + var(--dock-extra-right))
+    var(--dock-pad-y)
+    calc(var(--dock-pad-x) + var(--dock-extra-left));
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.2) 100%);
+  backdrop-filter: blur(30px) saturate(185%) brightness(1.04);
+  -webkit-backdrop-filter: blur(30px) saturate(185%) brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18),
+    0 16px 36px rgba(8, 16, 36, 0.26),
+    0 6px 18px rgba(8, 16, 36, 0.2);
+  transition: padding 220ms var(--dock-ease), box-shadow 220ms ease;
+  isolation: isolate;
+}
+
+.dock::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 14px;
+  right: 14px;
+  height: 38%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.08) 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.dock::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  filter: url(#liquid_glass_filter);
+  opacity: 0.24;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.dock > * {
+  position: relative;
+  z-index: 1;
+}
+
+.dock-item {
+  --dock-scale: 1;
+  --dock-shift: 0px;
+  --dock-lift: 0px;
+  width: var(--dock-icon-size);
+  flex: 0 0 var(--dock-icon-size);
+  transform: translate3d(var(--dock-shift), 0, 0);
+  transition: transform 220ms var(--dock-ease);
+  will-change: transform;
+}
+
+.dock-icon {
+  width: var(--dock-icon-size);
+  height: var(--dock-icon-size);
+  border-radius: 17px;
+  border: 1px solid rgba(255, 255, 255, 0.56);
+  transform-origin: 50% 100%;
+  transform: translateY(calc(var(--dock-lift) * -1)) scale(var(--dock-scale));
+  background:
+    radial-gradient(120% 120% at 18% 12%, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.2) 38%, rgba(255, 255, 255, 0.04) 100%),
+    linear-gradient(145deg, var(--icon-tint-a, rgba(149, 168, 201, 0.74)) 0%, var(--icon-tint-b, rgba(82, 113, 171, 0.8)) 100%);
+  box-shadow:
+    0 11px 24px rgba(12, 24, 56, 0.22),
+    0 3px 8px rgba(12, 24, 56, 0.15),
+    inset 0 1px 1px rgba(255, 255, 255, 0.8),
+    inset 0 -12px 16px rgba(28, 40, 92, 0.16);
+  transition:
+    transform 220ms var(--dock-ease),
+    box-shadow 220ms ease,
+    filter 220ms ease;
+  will-change: transform;
+}
+
+.dock-icon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(78% 45% at 22% 11%, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.08) 74%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.04) 52%, rgba(255, 255, 255, 0.06) 100%);
+  pointer-events: none;
+}
+
+.dock-icon::after {
+  content: "";
+  position: absolute;
+  width: 62%;
+  height: 160%;
+  top: -35%;
+  left: -11%;
+  border-radius: 46%;
+  transform: rotate(28deg);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.03) 100%);
+  filter: blur(1px);
+  pointer-events: none;
+}
+
+.dock-icon svg {
+  width: 24px;
+  height: 24px;
+  stroke: rgba(255, 255, 255, 0.97);
+  fill: none;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.24));
+}
+
+.dock-icon--theme {
+  --icon-tint-a: rgba(255, 191, 88, 0.84);
+  --icon-tint-b: rgba(255, 106, 59, 0.84);
+}
+
+.dock-icon--e2k {
+  --icon-tint-a: rgba(255, 98, 146, 0.8);
+  --icon-tint-b: rgba(255, 40, 78, 0.84);
+}
+
+.dock-icon--layers {
+  --icon-tint-a: rgba(126, 126, 255, 0.76);
+  --icon-tint-b: rgba(86, 88, 216, 0.84);
+}
+
+.dock-icon--settings {
+  --icon-tint-a: rgba(102, 191, 255, 0.76);
+  --icon-tint-b: rgba(0, 124, 248, 0.84);
+}
+
+.dock-icon--centerlines {
+  --icon-tint-a: rgba(95, 214, 255, 0.78);
+  --icon-tint-b: rgba(0, 187, 198, 0.84);
+}
+
+.dock-icon--idpoints {
+  --icon-tint-a: rgba(124, 214, 255, 0.78);
+  --icon-tint-b: rgba(0, 150, 255, 0.84);
+}
+
+.dock-icon--calculate {
+  --icon-tint-a: rgba(145, 165, 255, 0.78);
+  --icon-tint-b: rgba(61, 93, 241, 0.84);
+}
+
+.dock-icon--stats {
+  --icon-tint-a: rgba(96, 242, 220, 0.76);
+  --icon-tint-b: rgba(0, 178, 168, 0.84);
+}
+
+.dock-icon--history {
+  --icon-tint-a: rgba(156, 176, 208, 0.72);
+  --icon-tint-b: rgba(101, 129, 178, 0.82);
+}
+
+/* Keep markup compatibility but prevent uneven spacing between icons */
+.dock-separator {
+  display: none;
+}
+
+body.dark-mode .dock {
+  border-color: rgba(191, 217, 255, 0.38);
+  background:
+    linear-gradient(180deg, rgba(40, 55, 94, 0.62) 0%, rgba(22, 34, 66, 0.44) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(233, 243, 255, 0.34),
+    inset 0 -1px 0 rgba(146, 186, 255, 0.18),
+    0 18px 40px rgba(3, 7, 18, 0.58),
+    0 7px 20px rgba(3, 7, 18, 0.46);
+}
+
+body.dark-mode .dock::before {
+  background: linear-gradient(180deg, rgba(227, 240, 255, 0.34) 0%, rgba(227, 240, 255, 0.04) 100%);
+}
+
+body.dark-mode .dock::after {
+  background: rgba(161, 186, 255, 0.1);
+  opacity: 0.34;
+}
+
+body.dark-mode .dock-icon {
+  border-color: rgba(228, 239, 255, 0.46);
+  box-shadow:
+    0 11px 24px rgba(4, 7, 20, 0.44),
+    0 3px 10px rgba(4, 7, 20, 0.35),
+    inset 0 1px 1px rgba(255, 255, 255, 0.44),
+    inset 0 -12px 16px rgba(10, 23, 57, 0.4);
+}
+
+/* Sidebar adjustment to match dock liquid-glass language */
+.sidebar {
+  border-right: 1px solid rgba(255, 255, 255, 0.36);
+  background:
+    linear-gradient(170deg, rgba(255, 255, 255, 0.38) 0%, rgba(238, 245, 255, 0.2) 45%, rgba(224, 236, 252, 0.22) 100%);
+  backdrop-filter: blur(22px) saturate(180%) brightness(1.03);
+  -webkit-backdrop-filter: blur(22px) saturate(180%) brightness(1.03);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.16),
+    inset 10px 10px 20px rgba(255, 255, 255, 0.08),
+    8px 0 30px rgba(8, 18, 42, 0.2);
+  isolation: isolate;
+}
+
+.sidebar::after {
+  background: rgba(255, 255, 255, 0.08);
+  filter: url(#liquid_glass_filter);
+  opacity: 0.2;
+}
+
+body.dark-mode .sidebar {
+  border-right-color: rgba(177, 205, 255, 0.26);
+  background:
+    linear-gradient(176deg, rgba(37, 50, 84, 0.48) 0%, rgba(22, 33, 62, 0.3) 45%, rgba(24, 37, 68, 0.36) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(214, 232, 255, 0.2),
+    inset 0 -1px 0 rgba(164, 194, 255, 0.12),
+    inset 8px 8px 18px rgba(145, 178, 255, 0.06),
+    10px 0 32px rgba(3, 7, 19, 0.44);
+}
+
+body.dark-mode .sidebar::after {
+  background: rgba(158, 185, 255, 0.12);
+  opacity: 0.26;
+}
+
+.sidebar .sidebar-actions,
+.sidebar .stats-card,
+.sidebar .e2k-control-panel,
+.sidebar .saved-stats-list,
+.sidebar .file-status,
+.sidebar .search-box input,
+.sidebar .unit-selector,
+.sidebar .e2k-story-selector select,
+.sidebar .e2k-toggle label {
+  background: rgba(255, 255, 255, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    0 5px 12px rgba(12, 27, 58, 0.1);
+}
+
+body.dark-mode .sidebar .sidebar-actions,
+body.dark-mode .sidebar .stats-card,
+body.dark-mode .sidebar .e2k-control-panel,
+body.dark-mode .sidebar .saved-stats-list,
+body.dark-mode .sidebar .file-status,
+body.dark-mode .sidebar .search-box input,
+body.dark-mode .sidebar .unit-selector,
+body.dark-mode .sidebar .e2k-story-selector select,
+body.dark-mode .sidebar .e2k-toggle label {
+  background: rgba(44, 60, 98, 0.34);
+  border-color: rgba(176, 206, 255, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(214, 231, 255, 0.16),
+    0 6px 14px rgba(3, 7, 19, 0.34);
 }

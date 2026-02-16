@@ -3,6 +3,7 @@
 check_multi_thickness_parallel, calculate_centerline, build_centerlines_from_pairs 等函式
 """
 import math
+import builtins
 from collections import defaultdict
 from typing import Tuple, Optional, List, Dict
 
@@ -27,6 +28,18 @@ from .collinear import (
     merge_collinear_chain,
 )
 from .spatial_index import GridIndex, determine_cell_size
+
+
+def safe_print(*args, **kwargs):
+    """Best-effort print for debug output inside geometry calculations."""
+    try:
+        builtins.print(*args, **kwargs)
+    except (BrokenPipeError, OSError, ValueError, UnicodeError):
+        pass
+
+
+# Prevent debug prints from breaking calculation flow when stdout is unavailable.
+print = safe_print
 
 
 def check_multi_thickness_parallel(
