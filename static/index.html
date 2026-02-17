@@ -954,6 +954,7 @@
       e2kDragState: null,           // { isDragging, startWorldX, startWorldY, storyOffsetSnapshots }
       e2kHoveredStory: null,        // 滑鼠懸停的樓層名稱
       _ctrlBoxSelect: false,        // 標記：目前框選為 E2K 模式
+      e2kSelectedElements: [],      // 已選取的 E2K 元素 [{ storyName, type: 'beam'|'column', index, element }]
 
       // ========== 效能優化新增狀態 ==========
       viewport: { minX: 0, minY: 0, maxX: 0, maxY: 0 }, // 當前視埠範圍(世界座標)
@@ -1907,6 +1908,17 @@
       canvas.addEventListener("wheel", handleWheel, { passive: false });
       canvas.addEventListener("contextmenu", handleContextMenu);
 
+      // ESC 鍵取消 E2K 選取
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (state.e2kSelectedStories.size > 0) {
+            state.e2kSelectedStories.clear();
+            state.e2kDragState = null;
+            render();
+          }
+        }
+      });
+
       // 當滑鼠離開 canvas 時重置狀態
       canvas.addEventListener("mouseleave", () => {
         if (!state.isDragging && !state.isMiddleMousePanning) {
@@ -2005,6 +2017,7 @@
         state.e2kSelectedStories = new Set();
         state.e2kDragState = null;
         state.e2kHoveredStory = null;
+        state.e2kSelectedElements = [];
 
         // 更新 UI
         document.getElementById('e2kControlPanel').style.display = 'block';
@@ -2125,6 +2138,7 @@
       state.e2kSelectedStories = new Set();
       state.e2kDragState = null;
       state.e2kHoveredStory = null;
+      state.e2kSelectedElements = [];
 
       document.getElementById('e2kControlPanel').style.display = 'none';
       document.getElementById('e2kVisibleToggle').checked = true;
@@ -2248,7 +2262,23 @@
       });
 
       const verticalGap = Math.max(maxStoryHeight * 0.2, 2.0);
-      let currentBottomY = 0.0;
+
+      // 先計算總堆疊高度
+      let totalStackHeight = 0;
+      storyOrder.forEach((storyName) => {
+        const bounds = storyBoundsMap[storyName];
+        if (!bounds) return;
+        totalStackHeight += bounds.height * cf + verticalGap;
+      });
+      totalStackHeight -= verticalGap; // 最後一層不需要間距
+
+      // 計算視窗頂部的世界座標，讓堆疊從頂部開始向下排列
+      // screenY = canvas.height - (worldY * zoom + panY)
+      // 視窗頂部 screenY=20（留 20px 邊距） → worldY_top = (canvas.height - 20 - panY) / zoom
+      const topWorldY = (canvas.height - 20 - state.panY) / state.zoom;
+
+      // 讓最頂層的最高點對齊視窗頂部
+      let currentBottomY = topWorldY - totalStackHeight;
       const nextOffsets = {};
 
       storyOrder.forEach((storyName) => {
@@ -2340,13 +2370,26 @@
       if (!beams || beams.length === 0) return;
 
       ctx.save();
-      ctx.fillStyle = "rgba(150, 168, 190, 0.14)";
-      ctx.strokeStyle = "rgba(130, 150, 175, 0.40)";
-      ctx.lineWidth = 1;
       ctx.setLineDash([]);
 
       const cf = state.e2kCorrectionFactor || 1.0;
+      const storySelected = state.e2kSelectedStories.has(storyName);
       beams.forEach((beam) => {
+        const selected = storySelected;
+
+        if (selected) {
+          ctx.fillStyle = "rgba(59, 130, 246, 0.35)";
+          ctx.strokeStyle = "rgba(59, 130, 246, 0.85)";
+          ctx.lineWidth = 2.5;
+          ctx.shadowColor = "#3b82f6";
+          ctx.shadowBlur = 12;
+        } else {
+          ctx.fillStyle = "rgba(150, 168, 190, 0.14)";
+          ctx.strokeStyle = "rgba(130, 150, 175, 0.40)";
+          ctx.lineWidth = 1;
+          ctx.shadowBlur = 0;
+        }
+
         const p1 = e2kToScreenForStory(beam.start_x, beam.start_y, storyName);
         const p2 = e2kToScreenForStory(beam.end_x, beam.end_y, storyName);
         const widthPx = (beam.width || 0.3) * cf * state.zoom;
@@ -2376,6 +2419,8 @@
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+
+        ctx.shadowBlur = 0;
       });
 
       ctx.restore();
@@ -2392,13 +2437,26 @@
       if (!columns || columns.length === 0) return;
 
       ctx.save();
-      ctx.fillStyle = "rgba(150, 168, 190, 0.22)";
-      ctx.strokeStyle = "rgba(130, 150, 175, 0.50)";
-      ctx.lineWidth = 1;
       ctx.setLineDash([]);
 
       const cf = state.e2kCorrectionFactor || 1.0;
+      const storySelected = state.e2kSelectedStories.has(storyName);
       columns.forEach((column) => {
+        const selected = storySelected;
+
+        if (selected) {
+          ctx.fillStyle = "rgba(59, 130, 246, 0.45)";
+          ctx.strokeStyle = "rgba(59, 130, 246, 0.90)";
+          ctx.lineWidth = 2;
+          ctx.shadowColor = "#3b82f6";
+          ctx.shadowBlur = 12;
+        } else {
+          ctx.fillStyle = "rgba(150, 168, 190, 0.22)";
+          ctx.strokeStyle = "rgba(130, 150, 175, 0.50)";
+          ctx.lineWidth = 1;
+          ctx.shadowBlur = 0;
+        }
+
         const center = e2kToScreenForStory(column.x, column.y, storyName);
         const halfW = (column.breadth / 2) * cf * state.zoom;
         const halfH = (column.depth / 2) * cf * state.zoom;
@@ -2406,6 +2464,8 @@
 
         ctx.fillRect(center.x - halfW, center.y - halfH, halfW * 2, halfH * 2);
         ctx.strokeRect(center.x - halfW, center.y - halfH, halfW * 2, halfH * 2);
+
+        ctx.shadowBlur = 0;
       });
 
       ctx.restore();
@@ -2424,9 +2484,11 @@
 
       const anchor = e2kToScreenForStory(bounds.minX, bounds.maxY, storyName);
       ctx.save();
-      ctx.font = "11px Inter, sans-serif";
+      ctx.font = "12px Inter, sans-serif";
       ctx.fillStyle = "rgba(148, 163, 184, 0.75)";
-      ctx.fillText(storyName, anchor.x, anchor.y - 6);
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(storyName, anchor.x - 15, anchor.y + 5);
       ctx.restore();
     }
 
@@ -2441,16 +2503,230 @@
         return;
       }
 
+      // 先繪製所有 beams 和 columns
       storyOrder.forEach((storyName) => {
         const storyData = state.e2kAllStoryElements[storyName];
         if (!storyData) return;
         drawE2kBeamsForStory(storyName, storyData.beams);
         drawE2kColumnsForStory(storyName, storyData.columns);
+      });
+
+      // 標籤最後繪製（在所有幾何之上），且放在各樓層左側最上方
+      storyOrder.forEach((storyName) => {
+        const storyData = state.e2kAllStoryElements[storyName];
+        if (!storyData) return;
         drawE2kStoryLabel(storyName, storyData);
       });
 
       // 軸線只畫一次，避免多樓層重複造成過度雜訊
       drawE2kGrids();
+    }
+
+    // ==================== E2K 選取與拖曳互動 ====================
+
+    /**
+     * 檢查螢幕座標是否命中 E2K 元素（beam 或 column）
+     * @returns {{ storyName, type: 'beam'|'column', index, element }} | null
+     */
+    function hitTestE2kElement(screenX, screenY) {
+      if (!state.e2kId || !state.e2kVisible) return null;
+
+      const cf = state.e2kCorrectionFactor || 1.0;
+      const hitThreshold = 6; // 像素容差
+      let best = null;
+      let bestDist = Infinity;
+
+      const storyOrder = getE2kStoryRenderOrder();
+      for (const storyName of storyOrder) {
+        const storyData = state.e2kAllStoryElements[storyName];
+        if (!storyData) continue;
+
+        // 檢查 columns
+        (storyData.columns || []).forEach((col, idx) => {
+          const center = e2kToScreenForStory(col.x, col.y, storyName);
+          const halfW = (col.breadth / 2) * cf * state.zoom;
+          const halfH = (col.depth / 2) * cf * state.zoom;
+          if (
+            screenX >= center.x - halfW - hitThreshold &&
+            screenX <= center.x + halfW + hitThreshold &&
+            screenY >= center.y - halfH - hitThreshold &&
+            screenY <= center.y + halfH + hitThreshold
+          ) {
+            const dx = screenX - center.x;
+            const dy = screenY - center.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < bestDist) {
+              bestDist = dist;
+              best = { storyName, type: 'column', index: idx, element: col };
+            }
+          }
+        });
+
+        // 檢查 beams
+        (storyData.beams || []).forEach((beam, idx) => {
+          const p1 = e2kToScreenForStory(beam.start_x, beam.start_y, storyName);
+          const p2 = e2kToScreenForStory(beam.end_x, beam.end_y, storyName);
+          const widthPx = Math.max((beam.width || 0.3) * cf * state.zoom, 3);
+
+          // 計算點到線段的距離
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const lenSq = dx * dx + dy * dy;
+          if (lenSq < 0.25) return;
+
+          let t = ((screenX - p1.x) * dx + (screenY - p1.y) * dy) / lenSq;
+          t = Math.max(0, Math.min(1, t));
+          const closestX = p1.x + t * dx;
+          const closestY = p1.y + t * dy;
+          const dist = Math.sqrt(
+            (screenX - closestX) ** 2 + (screenY - closestY) ** 2,
+          );
+
+          if (dist < widthPx / 2 + hitThreshold && dist < bestDist) {
+            bestDist = dist;
+            best = { storyName, type: 'beam', index: idx, element: beam };
+          }
+        });
+      }
+
+      return best;
+    }
+
+    /**
+     * 判斷指定 E2K 元素是否已被選取
+     */
+    function isE2kElementSelected(storyName, type, index) {
+      return state.e2kSelectedElements.some(
+        (el) => el.storyName === storyName && el.type === type && el.index === index,
+      );
+    }
+
+    /**
+     * 判斷 E2K beam 是否在選取矩形內
+     */
+    function isE2kBeamInRect(beam, storyName, rect, isCrossing) {
+      const p1 = e2kToScreenForStory(beam.start_x, beam.start_y, storyName);
+      const p2 = e2kToScreenForStory(beam.end_x, beam.end_y, storyName);
+
+      if (isCrossing) {
+        // Crossing: 線段與矩形相交或包含即可
+        // 先檢查完全包含
+        const allInside =
+          p1.x >= rect.x1 && p1.x <= rect.x2 && p1.y >= rect.y1 && p1.y <= rect.y2 &&
+          p2.x >= rect.x1 && p2.x <= rect.x2 && p2.y >= rect.y1 && p2.y <= rect.y2;
+        if (allInside) return true;
+
+        // 檢查線段是否與矩形任一邊相交
+        const edges = [
+          [rect.x1, rect.y1, rect.x2, rect.y1],
+          [rect.x2, rect.y1, rect.x2, rect.y2],
+          [rect.x2, rect.y2, rect.x1, rect.y2],
+          [rect.x1, rect.y2, rect.x1, rect.y1],
+        ];
+        for (const [ex1, ey1, ex2, ey2] of edges) {
+          if (segmentsIntersect(p1.x, p1.y, p2.x, p2.y, ex1, ey1, ex2, ey2)) return true;
+        }
+        return false;
+      } else {
+        // Window: 兩端點都在矩形內
+        return (
+          p1.x >= rect.x1 && p1.x <= rect.x2 && p1.y >= rect.y1 && p1.y <= rect.y2 &&
+          p2.x >= rect.x1 && p2.x <= rect.x2 && p2.y >= rect.y1 && p2.y <= rect.y2
+        );
+      }
+    }
+
+    /**
+     * 兩線段相交檢測 (用於 Crossing 選取)
+     */
+    function segmentsIntersect(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2) {
+      function cross(o, a, b) {
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      }
+      const d1 = cross([bx1, by1], [bx2, by2], [ax1, ay1]);
+      const d2 = cross([bx1, by1], [bx2, by2], [ax2, ay2]);
+      const d3 = cross([ax1, ay1], [ax2, ay2], [bx1, by1]);
+      const d4 = cross([ax1, ay1], [ax2, ay2], [bx2, by2]);
+      if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+          ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
+      return false;
+    }
+
+    /**
+     * 判斷 E2K column 是否在選取矩形內
+     */
+    function isE2kColumnInRect(col, storyName, rect, isCrossing) {
+      const cf = state.e2kCorrectionFactor || 1.0;
+      const center = e2kToScreenForStory(col.x, col.y, storyName);
+      const halfW = (col.breadth / 2) * cf * state.zoom;
+      const halfH = (col.depth / 2) * cf * state.zoom;
+
+      const colRect = {
+        x1: center.x - halfW, y1: center.y - halfH,
+        x2: center.x + halfW, y2: center.y + halfH,
+      };
+
+      if (isCrossing) {
+        // Crossing: 矩形相交即可
+        return colRect.x1 <= rect.x2 && colRect.x2 >= rect.x1 &&
+               colRect.y1 <= rect.y2 && colRect.y2 >= rect.y1;
+      } else {
+        // Window: 完全包含
+        return colRect.x1 >= rect.x1 && colRect.x2 <= rect.x2 &&
+               colRect.y1 >= rect.y1 && colRect.y2 <= rect.y2;
+      }
+    }
+
+    /**
+     * 完成 E2K 框選
+     */
+    function finishE2kBoxSelection() {
+      if (!state.boxSelectStart || !state.boxSelectCurrent) return;
+
+      const rect_el = canvas.getBoundingClientRect();
+      const startX = state.boxSelectStart.x - rect_el.left;
+      const startY = state.boxSelectStart.y - rect_el.top;
+      const currentX = state.boxSelectCurrent.x - rect_el.left;
+      const currentY = state.boxSelectCurrent.y - rect_el.top;
+
+      const isCrossing = currentX < startX;
+      const selRect = {
+        x1: Math.min(startX, currentX),
+        y1: Math.min(startY, currentY),
+        x2: Math.max(startX, currentX),
+        y2: Math.max(startY, currentY),
+      };
+
+      // 以樓層為單位：只要該樓層有任一 beam/column 在框選範圍內，就選取整個樓層
+      const storyOrder = getE2kStoryRenderOrder();
+      for (const storyName of storyOrder) {
+        if (state.e2kSelectedStories.has(storyName)) continue; // 已選取，跳過
+        const storyData = state.e2kAllStoryElements[storyName];
+        if (!storyData) continue;
+
+        let hit = false;
+        for (const beam of (storyData.beams || [])) {
+          if (isE2kBeamInRect(beam, storyName, selRect, isCrossing)) { hit = true; break; }
+        }
+        if (!hit) {
+          for (const col of (storyData.columns || [])) {
+            if (isE2kColumnInRect(col, storyName, selRect, isCrossing)) { hit = true; break; }
+          }
+        }
+        if (hit) {
+          state.e2kSelectedStories.add(storyName);
+        }
+      }
+    }
+
+    /**
+     * 判斷螢幕座標是否落在任一已選取的 E2K 元素上
+     */
+    function isPointOnSelectedE2k(screenX, screenY) {
+      if (state.e2kSelectedElements.length === 0) return false;
+      const hit = hitTestE2kElement(screenX, screenY);
+      if (!hit) return false;
+      return isE2kElementSelected(hit.storyName, hit.type, hit.index);
     }
 
     // ==================== 檔案處理 ====================
@@ -5585,44 +5861,86 @@
         return;
       }
 
-      // 左鍵點擊 - AutoCAD 風格選取邏輯
+      // 左鍵點擊
       if (e.button === 0) {
-        // 檢查是否點擊到線段
-            const clicked = findSegmentAtPoint(x, y);
 
-            if (clicked) {
-          // ===== 點選模式 =====
-          // 點擊到物件：切換選取狀態（AutoCAD 行為）
-          // - 若該物件目前未在選取集，將其加入選取集
-          // - 若該物件已在選取集，將其自選取集中移除
-              const idx = state.selectedSegments.indexOf(clicked);
-              if (idx >= 0) {
-            // 已在選取集中 -> 移除
-                state.selectedSegments.splice(idx, 1);
-              } else {
-            // 不在選取集中 -> 加入
-                state.selectedSegments.push(clicked);
-              }
-              updatePropertiesPanel();
-
-          // 如果啟用了識別點顯示，即時更新
-              if (state.showIdentificationPoints) {
-                if (state.selectedSegments.length > 0) {
-                  loadIdentificationPoints(state.selectedSegments.map(s => s.id));
-                } else {
-                  state.identificationPoints = [];
-              render(); // loadIdentificationPoints 會呼叫 render，但這裡需要手動呼叫
-                }
-              } else {
-                render();
-              }
+        // ===== Ctrl + 左鍵：E2K 樓層選取 =====
+        if (e.ctrlKey || e.metaKey) {
+          const e2kHit = hitTestE2kElement(x, y);
+          if (e2kHit) {
+            // Ctrl+點擊 E2K 元素：toggle 該樓層選取
+            const hitStory = e2kHit.storyName;
+            if (state.e2kSelectedStories.has(hitStory)) {
+              state.e2kSelectedStories.delete(hitStory);
             } else {
-          // ===== 準備框選模式 =====
-          // 點擊空白區域：不改變選取集，準備開始框選
-          // 記錄起始點，但尚未進入框選狀態（需要拖曳才觸發）
-              state.potentialBoxSelect = true;
-              state.boxSelectStart = { x: e.clientX, y: e.clientY };
-              state.boxSelectCurrent = { x: e.clientX, y: e.clientY };
+              state.e2kSelectedStories.add(hitStory);
+            }
+            render();
+            return;
+          }
+
+          // Ctrl+點擊空白：準備 E2K 框選
+          state.potentialBoxSelect = true;
+          state._ctrlBoxSelect = true;
+          state.boxSelectStart = { x: e.clientX, y: e.clientY };
+          state.boxSelectCurrent = { x: e.clientX, y: e.clientY };
+          return;
+        }
+
+        // ===== 不按 Ctrl：先判斷是否拖曳已選取的 E2K 樓層 =====
+        if (state.e2kSelectedStories.size > 0) {
+          const e2kHit = hitTestE2kElement(x, y);
+          if (e2kHit && state.e2kSelectedStories.has(e2kHit.storyName)) {
+            // 點擊已選取的樓層 → 準備拖曳（若沒拖則取消選取）
+            const worldX = (x - state.panX) / state.zoom;
+            const worldY = (canvas.height - y - state.panY) / state.zoom;
+            const snapshots = {};
+            state.e2kSelectedStories.forEach(sn => {
+              const off = state.e2kStoryOffsets[sn] || { dx: 0, dy: 0 };
+              snapshots[sn] = { dx: off.dx, dy: off.dy };
+            });
+            state.e2kDragState = {
+              isDragging: false,
+              didMove: false,
+              startWorldX: worldX,
+              startWorldY: worldY,
+              startClientX: e.clientX,
+              startClientY: e.clientY,
+              hitStory: e2kHit.storyName,
+              storyOffsetSnapshots: snapshots,
+            };
+            return;
+          }
+        }
+
+        // ===== 一般 DXF 選取邏輯 =====
+        const clicked = findSegmentAtPoint(x, y);
+
+        if (clicked) {
+          // 點選模式
+          const idx = state.selectedSegments.indexOf(clicked);
+          if (idx >= 0) {
+            state.selectedSegments.splice(idx, 1);
+          } else {
+            state.selectedSegments.push(clicked);
+          }
+          updatePropertiesPanel();
+
+          if (state.showIdentificationPoints) {
+            if (state.selectedSegments.length > 0) {
+              loadIdentificationPoints(state.selectedSegments.map(s => s.id));
+            } else {
+              state.identificationPoints = [];
+              render();
+            }
+          } else {
+            render();
+          }
+        } else {
+          // 準備框選模式（DXF）
+          state.potentialBoxSelect = true;
+          state.boxSelectStart = { x: e.clientX, y: e.clientY };
+          state.boxSelectCurrent = { x: e.clientX, y: e.clientY };
         }
       }
     }
@@ -5661,6 +5979,38 @@
         const dy = e.clientY - state.dragStart.y;
         state.panX = state.dragStart.panX + dx;
         state.panY = state.dragStart.panY - dy;
+        render();
+        return;
+      }
+
+      // ===== E2K 拖曳更新 =====
+      if (state.e2kDragState) {
+        // 檢查是否已超過拖曳閾值
+        if (!state.e2kDragState.isDragging) {
+          const cdx = e.clientX - state.e2kDragState.startClientX;
+          const cdy = e.clientY - state.e2kDragState.startClientY;
+          if (Math.sqrt(cdx * cdx + cdy * cdy) > 4) {
+            state.e2kDragState.isDragging = true;
+            state.e2kDragState.didMove = true;
+            canvas.style.cursor = "move";
+          } else {
+            return;
+          }
+        }
+
+        const worldX = (x - state.panX) / state.zoom;
+        const worldY = (canvas.height - y - state.panY) / state.zoom;
+        const deltaX = worldX - state.e2kDragState.startWorldX;
+        const deltaY = worldY - state.e2kDragState.startWorldY;
+
+        // 更新受影響樓層的偏移
+        const snapshots = state.e2kDragState.storyOffsetSnapshots;
+        for (const sn of Object.keys(snapshots)) {
+          state.e2kStoryOffsets[sn] = {
+            dx: snapshots[sn].dx + deltaX,
+            dy: snapshots[sn].dy + deltaY,
+          };
+        }
         render();
         return;
       }
@@ -5788,27 +6138,53 @@
         state.isDragging = false;
       }
 
+      // ===== E2K 拖曳完成 / 點擊取消選取 =====
+      if (state.e2kDragState) {
+        if (state.e2kDragState.didMove) {
+          // 拖曳完成：保留最終偏移
+          if (state.e2kSelectedStory && state.e2kStoryOffsets[state.e2kSelectedStory]) {
+            state.e2kOffsetX = state.e2kStoryOffsets[state.e2kSelectedStory].dx;
+            state.e2kOffsetY = state.e2kStoryOffsets[state.e2kSelectedStory].dy;
+          }
+        } else {
+          // 沒有拖曳（單純點擊）：取消該樓層的選取
+          state.e2kSelectedStories.delete(state.e2kDragState.hitStory);
+        }
+        state.e2kDragState = null;
+        canvas.style.cursor = "default";
+        render();
+        return;
+      }
+
       // ===== AutoCAD 風格框選完成 =====
       // 放開左鍵時：如果正在框選中，完成框選
       if (e.button === 0) {
         if (state.isBoxSelecting) {
           // 完成框選：將框選內的物件加入選取集
           state.boxSelectCurrent = { x: e.clientX, y: e.clientY };
-          finishBoxSelection();
+
+          if (state._ctrlBoxSelect) {
+            // E2K 框選模式（以樓層為單位）
+            finishE2kBoxSelection();
+          } else {
+            // DXF 框選模式
+            finishBoxSelection();
+          }
 
           // 重置框選狀態
           state.isBoxSelecting = false;
           state.potentialBoxSelect = false;
           state.boxSelectStart = null;
           state.boxSelectCurrent = null;
+          state._ctrlBoxSelect = false;
           canvas.classList.remove("autocad-crosshair");
           render();
         } else if (state.potentialBoxSelect) {
           // 沒有真正開始框選（沒超過閾值）：只是單純點擊空白處
-          // 根據 AutoCAD 規則：單擊空白區域不改變選取集
           state.potentialBoxSelect = false;
           state.boxSelectStart = null;
           state.boxSelectCurrent = null;
+          state._ctrlBoxSelect = false;
         }
       }
 
