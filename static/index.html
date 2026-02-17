@@ -693,20 +693,31 @@
           <!-- 統計預覽 -->
         </div>
       </div>
-      <div class="modal-footer">
-        <button class="btn btn-outline" onclick="closeStatsNameModal()">
-          取消
-        </button>
-        <button class="btn btn-primary" onclick="saveStatsResult()">
-          <span class="btn-icon">
-            <svg viewBox="0 0 24 24">
-              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-              <polyline points="17 21 17 13 7 13 7 21" />
-              <polyline points="7 3 7 8 15 8" />
-            </svg>
-          </span>
-          儲存統計
-        </button>
+      <div class="modal-footer" style="justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 12px; color: #999;">歸類至：</span>
+          <select id="statsProjectSelect" class="form-input"
+                  style="width: auto; min-width: 140px; padding: 6px 10px; font-size: 13px;">
+            <option value="">不歸類 (Recent)</option>
+          </select>
+          <button class="btn btn-outline" style="padding: 5px 10px; font-size: 12px;"
+                  onclick="createProjectFromStatsModal()">+ 新專案</button>
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <button class="btn btn-outline" onclick="closeStatsNameModal()">
+            取消
+          </button>
+          <button class="btn btn-primary" onclick="saveStatsResult()">
+            <span class="btn-icon">
+              <svg viewBox="0 0 24 24">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                <polyline points="17 21 17 13 7 13 7 21" />
+                <polyline points="7 3 7 8 15 8" />
+              </svg>
+            </span>
+            儲存統計
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -8418,6 +8429,7 @@
         nameInput.select();
       }
 
+      populateStatsProjectSelect();
       document.getElementById("statsNameModal").classList.add("show");
     }
 
@@ -8429,25 +8441,26 @@
       state.pendingStats = null;
     }
 
-    /**
-     * 儲存統計結果
-     */
-    // ==================== 統計功能 ====================
-
-    function openStatsNameModal() {
-      // 這裡應該先檢查是否有選取物件或統計資料
-      // 但為了簡化，直接打開
-      document.getElementById("statsNameModal").style.display = "flex";
-      // 預設名稱
-      document.getElementById("statsNameInput").value = "統計_" + new Date().toLocaleString();
-      
-      // 生成預覽 (這裡簡化，實際應顯示選取的內容摘要)
-      const preview = document.getElementById("statsPreview");
-      preview.innerHTML = `已選取 ${state.selectedSegments.length} 個物件`;
+    function populateStatsProjectSelect() {
+      const select = document.getElementById("statsProjectSelect");
+      if (!select) return;
+      let optionsHtml = '<option value="">不歸類 (Recent)</option>';
+      state.projects.forEach((project) => {
+        optionsHtml += `<option value="${project.id}">${project.name}</option>`;
+      });
+      select.innerHTML = optionsHtml;
     }
 
-    function closeStatsNameModal() {
-      document.getElementById("statsNameModal").style.display = "none";
+    function createProjectFromStatsModal() {
+      const name = prompt("請輸入專案名稱：");
+      if (!name || !name.trim()) return;
+      handleCreateProject(name.trim());
+      populateStatsProjectSelect();
+      const select = document.getElementById("statsProjectSelect");
+      if (select && state.projects.length > 0) {
+        const newest = state.projects[state.projects.length - 1];
+        select.value = newest.id;
+      }
     }
 
     function saveStatsResult() {
@@ -8472,26 +8485,39 @@
 
       const nameInput = document.getElementById("statsNameInput");
       const name = nameInput?.value?.trim() || `統計 #${state.statsIdCounter + 1}`;
-      
+
+      const projectSelect = document.getElementById("statsProjectSelect");
+      const selectedProjectId = projectSelect?.value || null;
+
       const newStat = {
         id: "stat_" + Date.now(),
         name: name,
         timestamp: Date.now(),
         summary: summary,
-        projectId: null, // Default to Recent
+        projectId: selectedProjectId || null,
         ...statData
       };
-      
+
       state.savedStats.unshift(newStat); // Add to top
       state.selectedSegments = [];
       state.pendingStats = null;
-      
+
+      if (selectedProjectId) {
+        const project = state.projects.find(p => p.id === selectedProjectId);
+        if (project) project.updatedAt = Date.now();
+      }
+
       saveStateToStorage();
       renderSidebar(); // Update new sidebar
-      
+
       closeStatsNameModal();
-      showNotification(`統計結果已儲存：${name}`);
-      
+
+      const projectName = selectedProjectId
+        ? state.projects.find(p => p.id === selectedProjectId)?.name
+        : null;
+      const suffix = projectName ? ` (已歸入「${projectName}」)` : "";
+      showNotification(`統計結果已儲存：${name}${suffix}`);
+
       // Legacy support if needed
       if (typeof updateStatsCount === 'function') updateStatsCount();
     }
