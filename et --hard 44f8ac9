@@ -1,46 +1,46 @@
 [33mcommit 44f8ac9d07037a64c4c9d9cc9f622b96347dfc55[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m
 Author: Ta30678 <145533002+Ta30678@users.noreply.github.com>
-Date:   Mon Feb 16 20:16:17 2026 +0800
+Date: Mon Feb 16 20:16:17 2026 +0800
 
     2026/0216
 
 [33mcommit 22079cfd25377a2005e18ff420d3a6ea4afd4772[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
 Author: Ta30678 <145533002+Ta30678@users.noreply.github.com>
-Date:   Fri Feb 13 01:35:35 2026 +0800
+Date: Fri Feb 13 01:35:35 2026 +0800
 
     Replace repository contents with current local folder state
 
 [33mcommit 3bae4e192da0f2595596ab08318e6870e41f82af[m
 Author: Ta30678 <145533002+Ta30678@users.noreply.github.com>
-Date:   Mon Feb 9 21:57:31 2026 +0800
+Date: Mon Feb 9 21:57:31 2026 +0800
 
     2026-0209 計算線優化
 
 [33mcommit 67c0e74a88942fc669c8efacc99bf1077160f285[m
 Author: Antigravity <antigravity@example.com>
-Date:   Fri Jan 23 18:39:34 2026 +0800
+Date: Fri Jan 23 18:39:34 2026 +0800
 
     Optimize multiprocess layer processing and fix UI issues
 
 [33mcommit e53e21fe78ae62f676c9f8f526b485222e2decd6[m
 Author: Antigravity <antigravity@example.com>
-Date:   Fri Jan 23 15:56:24 2026 +0800
+Date: Fri Jan 23 15:56:24 2026 +0800
 
     Optimize: Identification points display performance and DB query chunking
 
 [33mcommit 6d1b9bbc78e393b104f845ef6925951d7fbd2ad2[m
 Author: Antigravity <antigravity@example.com>
-Date:   Fri Jan 23 14:42:41 2026 +0800
+Date: Fri Jan 23 14:42:41 2026 +0800
 
     Update: Fix Canvas Display, Selection, and DXF Layer Processing
 
 [33mcommit 2fc267c95b6a48a0419610485645a0afee0fd4f9[m
 Merge: 9601a06 0a9907a
 Author: Antigravity <antigravity@example.com>
-Date:   Wed Jan 21 11:24:42 2026 +0800
+Date: Wed Jan 21 11:24:42 2026 +0800
 
     Merge branch 'main' of https://github.com/Ta30678/KBJ
-    
+
     # Conflicts:
     #       app/api/app.py
     #       app/input/dxf_parser.py
@@ -49,12 +49,12 @@ Date:   Wed Jan 21 11:24:42 2026 +0800
 
 [33mcommit 9601a068cfedf10b8a00e174d7bc9f5e84f8dfc1[m
 Author: Antigravity <antigravity@example.com>
-Date:   Wed Jan 21 11:13:28 2026 +0800
+Date: Wed Jan 21 11:13:28 2026 +0800
 
     antigravity push
 
 [33mcommit 0a9907a05fd2ee72329f9cdbf2d8a0416d541bce[m
 Author: Ta30678 <145533002+Ta30678@users.noreply.github.com>
-Date:   Sun Jan 4 23:17:54 2026 +0800
+Date: Sun Jan 4 23:17:54 2026 +0800
 
     Initial commit: Kill Bluebeam Project - DXF Wall Calculator with Centerline Detection
