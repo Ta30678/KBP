@@ -16,6 +16,7 @@
 
   <!-- Design System CSS -->
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="promax-sidebar.css" />
 
   <!-- Legacy variable mapping for JavaScript compatibility -->
   <style>
@@ -204,58 +205,37 @@
       <!-- 側邊欄內容: 專案管理 + 歷史紀錄 -->
       <div class="sidebar-content" style="overflow-y: auto; overflow-x: hidden;">
 
-          <!-- ===== 專案區塊 ===== -->
-          <div class="sidebar-projects-section">
-            <div class="sidebar-section-label">專案</div>
-
-            <!-- 新增專案按鈕 -->
-            <div class="sidebar-add-project-btn" id="addProjectBtn" onclick="openProjectNameModal()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                <polyline points="14 2 14 8 20 8"/>
-                <line x1="12" y1="11" x2="12" y2="17"/>
-                <line x1="9" y1="14" x2="15" y2="14"/>
-              </svg>
-              <span>新增專案</span>
+          <!-- ===== 專案區塊 (Projects) ===== -->
+          <div class="sidebar-section">
+            <div class="sidebar-section-header">
+              <span class="sidebar-section-title">Projects</span>
+              <button class="sidebar-add-btn" onclick="openProjectNameModal()" title="建立新專案">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
             </div>
-
-            <!-- 專案列表 -->
-            <div class="sidebar-projects-list" id="sidebarProjectsList">
-              <!-- 動態生成 -->
-            </div>
-
-            <!-- 瀏覽更多內容 (超過5個時顯示) -->
-            <div class="sidebar-browse-more" id="sidebarBrowseMore" style="display:none" onclick="showAllProjects()">
-              <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
-                <circle cx="5" cy="12" r="2"/>
-                <circle cx="12" cy="12" r="2"/>
-                <circle cx="19" cy="12" r="2"/>
-              </svg>
-              <span>瀏覽更多內容</span>
+            
+            <div class="sidebar-project-list" id="projectList">
+              <!-- 動態生成專案列表 -->
             </div>
           </div>
 
-          <!-- ===== 分隔線 + 歷史圖標 ===== -->
-          <div class="sidebar-history-divider">
-            <div class="sidebar-history-divider-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M1 4v6h6"/>
-                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
-                <polyline points="12 7 12 12 16.5 14.5"/>
-              </svg>
-            </div>
-          </div>
-
-          <!-- ===== 歷史紀錄區塊 ===== -->
-          <div class="sidebar-history-section">
-            <div class="sidebar-section-label sidebar-section-label--recent">RECENT</div>
-
-            <!-- 歷史紀錄列表 -->
-            <div class="sidebar-history-list" id="sidebarHistoryList">
-              <div class="sidebar-empty-state">
-                <div class="sidebar-empty-icon">📊</div>
-                <div class="sidebar-empty-text">尚無統計紀錄</div>
+          <!-- ===== 歷史紀錄區塊 (Recents) ===== -->
+          <div class="sidebar-section mt-4">
+            <div class="sidebar-section-header">
+              <span class="sidebar-section-title">Recents</span>
+              <div class="sidebar-section-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                   <circle cx="12" cy="12" r="10"></circle>
+                   <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
               </div>
+            </div>
+            
+            <div class="sidebar-recent-list" id="recentList">
+               <!-- 動態生成歷史紀錄 -->
+               <div class="empty-state">尚無歷史紀錄</div>
             </div>
           </div>
 
@@ -853,6 +833,48 @@
     </div>
   </div>
 
+  </div>
+
+  <!-- 專案詳情對話框 (Project Detail Modal) -->
+  <div class="modal-overlay project-detail-overlay" id="projectDetailModal">
+    <div class="project-detail-window">
+      <div class="project-detail-header">
+        <div class="project-detail-title-group">
+           <div class="project-icon-large">
+             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+             </svg>
+           </div>
+           <h2 class="project-detail-title" id="projectDetailTitle">Project Name</h2>
+        </div>
+        <div class="project-detail-actions">
+           <div class="project-search-bar">
+             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+               <circle cx="11" cy="11" r="8"></circle>
+               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+             </svg>
+             <input type="text" id="projectSearchInput" placeholder="Search records..." oninput="filterProjectRecords()">
+           </div>
+           <button class="project-close-btn" onclick="closeProjectDetailModal()">
+             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+               <line x1="18" y1="6" x2="6" y2="18"></line>
+               <line x1="6" y1="6" x2="18" y2="18"></line>
+             </svg>
+           </button>
+        </div>
+      </div>
+      
+      <div class="project-detail-body">
+         <div class="project-records-list" id="projectRecordsList">
+           <!-- 動態生成 Project 紀錄 (A, B, C...) -->
+         </div>
+         <div class="project-empty-state" id="projectEmptyState" style="display:none">
+            沒有相關紀錄
+         </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     // ==================== 全域狀態 ====================
     const state = {
@@ -873,6 +895,8 @@
       dragStart: { x: 0, y: 0 },
       showGrid: false,
       structureModalMode: "building", // 'building' or 'floor'
+      // 新增：Project 列表
+      projects: [], 
       // 新增：滑鼠中鍵拖曳平移狀態
       isMiddleMousePanning: false,
       middleMouseStart: { x: 0, y: 0, panX: 0, panY: 0 },
@@ -1420,8 +1444,306 @@
       return { x: seg.startX, y: seg.startY };
     }
 
-    // AutoCAD Color Index (ACI) 轉 RGB 顏色表
-    // 這是 AutoCAD 標準的 256 色調色盤
+    // ==================== 專案管理功能 (Project Management) ====================
+
+    /**
+     * 開啟建立專案對話框
+     */
+    function openProjectNameModal() {
+      // 簡單起見，直接使用 prompt，或者重用 statsNameModal 但改一下標題
+      // 這裡為了更好的 UX，我們重用 statsNameModal 的樣式或者創建一個新的
+      const name = prompt("請輸入專案名稱：");
+      if (name && name.trim()) {
+        handleCreateProject(name.trim());
+      }
+    }
+
+    /**
+     * 處理建立專案
+     */
+    function handleCreateProject(name) {
+      const newProject = {
+        id: "proj_" + Date.now(),
+        name: name,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      };
+      
+      state.projects.push(newProject);
+      // 儲存到 LocalStorage (模擬)
+      saveStateToStorage();
+      
+      renderSidebar();
+      showNotification(`已建立專案：${name}`);
+    }
+
+    /**
+     * 渲染側邊欄 (Projects & Recents)
+     */
+    function renderSidebar() {
+      renderSidebarProjects();
+      renderSidebarRecents();
+    }
+
+    /**
+     * 渲染專案列表
+     */
+    function renderSidebarProjects() {
+      const listContainer = document.getElementById("projectList");
+      if (!listContainer) return;
+      
+      listContainer.innerHTML = "";
+      
+      state.projects.forEach(project => {
+        // 計算該專案有的記錄數
+        const count = state.savedStats.filter(s => s.projectId === project.id).length;
+        
+        const item = document.createElement("div");
+        item.className = "project-item";
+        item.onclick = () => openProjectDetailModal(project.id);
+        
+        // Drag & Drop events
+        item.ondragover = handleProjectDragOver;
+        item.ondragleave = handleProjectDragLeave;
+        item.ondrop = (e) => handleProjectDrop(e, project.id);
+        
+        item.innerHTML = `
+          <div class="project-icon">
+             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+             </svg>
+          </div>
+          <div class="project-name">${project.name}</div>
+          ${count > 0 ? `<div class="project-count">${count}</div>` : ''}
+        `;
+        listContainer.appendChild(item);
+      });
+    }
+
+    /**
+     * 渲染歷史紀錄 (Recents - Timeline Style)
+     * 只顯示 projectId 為 null 的項目
+     */
+    function renderSidebarRecents() {
+      const listContainer = document.getElementById("recentList");
+      if (!listContainer) return;
+      
+      listContainer.innerHTML = "";
+      
+      // 過濾出未歸檔的統計
+      const recentStats = state.savedStats
+        .filter(s => !s.projectId)
+        .sort((a, b) => b.timestamp - a.timestamp); // 最新在上面
+        
+      if (recentStats.length === 0) {
+        listContainer.innerHTML = `<div class="empty-state">尚無歷史紀錄</div>`;
+        return;
+      }
+      
+      recentStats.forEach(stat => {
+        const date = new Date(stat.timestamp);
+        const dateStr = `${date.getMonth() + 1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
+        
+        const item = document.createElement("div");
+        item.className = "recent-item";
+        item.draggable = true;
+        item.ondragstart = (e) => handleDragStart(e, stat.id);
+        
+        // Context Menu for "Move to Project" could be added here
+        item.onclick = () => loadStats(stat.id); // Load stats to canvas/view
+        
+        item.innerHTML = `
+          <div class="recent-header">
+             <div class="recent-icon-dot"></div>
+             <div class="recent-date">${dateStr}</div>
+          </div>
+          <div class="recent-content">
+             <div class="recent-title">${stat.name}</div>
+             <div class="recent-subtitle">${stat.summary || '無摘要'}</div>
+          </div>
+        `;
+        listContainer.appendChild(item);
+      });
+    }
+
+    /**
+     * 將統計結果加入專案 (從 Recent 移除，加入 Project)
+     */
+    function addStatToProject(statId, projectId) {
+      const statIndex = state.savedStats.findIndex(s => s.id === statId);
+      if (statIndex === -1) return;
+      
+      // 更新 projectId
+      state.savedStats[statIndex].projectId = projectId;
+      state.savedStats[statIndex].updatedAt = Date.now();
+      
+      // 更新 Project 的 updatedAt
+      const project = state.projects.find(p => p.id === projectId);
+      if (project) {
+        project.updatedAt = Date.now();
+      }
+      
+      saveStateToStorage();
+      renderSidebar();
+      
+      // 如果專案詳情視窗是開著的，更新它
+      if (document.getElementById("projectDetailModal").style.display === "flex") {
+         const currentOpenProjectId = document.getElementById("projectDetailModal").dataset.projectId;
+         if (currentOpenProjectId === projectId) {
+            refreshProjectRecords(projectId);
+         }
+      }
+      
+      showNotification("已移動至專案");
+    }
+
+    /**
+     * 開啟專案詳情視窗
+     */
+    function openProjectDetailModal(projectId) {
+      const project = state.projects.find(p => p.id === projectId);
+      if (!project) return;
+      
+      const modal = document.getElementById("projectDetailModal");
+      const title = document.getElementById("projectDetailTitle");
+      
+      title.textContent = project.name;
+      modal.dataset.projectId = projectId; // Store ID for refresh
+      modal.style.display = "flex"; // Flex to center
+      
+      refreshProjectRecords(projectId);
+    }
+
+    /**
+     * 關閉專案詳情視窗
+     */
+    function closeProjectDetailModal() {
+      document.getElementById("projectDetailModal").style.display = "none";
+    }
+
+    /**
+     * 刷新專案紀錄列表
+     */
+    function refreshProjectRecords(projectId) {
+      const listContainer = document.getElementById("projectRecordsList");
+      const emptyState = document.getElementById("projectEmptyState");
+      const searchInput = document.getElementById("projectSearchInput");
+      
+      // Reset search
+      searchInput.value = "";
+      
+      const records = state.savedStats
+        .filter(s => s.projectId === projectId)
+        .sort((a, b) => b.timestamp - a.timestamp); // Newest first
+        
+      if (records.length === 0) {
+        listContainer.style.display = "none";
+        emptyState.style.display = "block";
+      } else {
+        listContainer.style.display = "flex";
+        emptyState.style.display = "none";
+        renderProjectRecordsList(records);
+      }
+    }
+
+    function renderProjectRecordsList(records) {
+       const listContainer = document.getElementById("projectRecordsList");
+       listContainer.innerHTML = "";
+       
+       const labels = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+       
+       records.forEach((record, index) => {
+          const label = index < labels.length ? labels[index] : (index + 1);
+          const date = new Date(record.timestamp);
+          const dateStr = `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
+          
+          const item = document.createElement("div");
+          item.className = "project-record-item";
+          item.innerHTML = `
+            <div class="record-index">${label}</div>
+            <div class="record-info">
+               <div class="record-title">${record.name}</div>
+               <div class="record-meta">${dateStr} • ${record.summary || '詳細資料'}</div>
+            </div>
+            <!-- 可以添加操作按鈕：查看、移除等 -->
+          `;
+          listContainer.appendChild(item);
+       });
+    }
+
+    /**
+     * 搜尋/篩選專案內的紀錄
+     */
+    /**
+     * Drag & Drop Handling
+     */
+    function handleDragStart(e, statId) {
+      e.dataTransfer.setData("text/plain", statId);
+      e.dataTransfer.effectAllowed = "move";
+      // Optional: Add a visual drag image
+    }
+
+    function handleProjectDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      e.currentTarget.classList.add("drag-over");
+    }
+
+    function handleProjectDragLeave(e) {
+      e.currentTarget.classList.remove("drag-over");
+    }
+
+    function handleProjectDrop(e, projectId) {
+      e.preventDefault();
+      e.currentTarget.classList.remove("drag-over");
+      
+      const statId = e.dataTransfer.getData("text/plain");
+      if (statId) {
+        addStatToProject(statId, projectId);
+      }
+    }
+
+    function filterProjectRecords() {
+      const searchText = document.getElementById("projectSearchInput").value.toLowerCase();
+      const listContainer = document.getElementById("projectRecordsList");
+      const projectId = document.getElementById("projectDetailModal").dataset.projectId;
+      
+      if (!projectId) return;
+      
+      const allRecords = state.savedStats.filter(s => s.projectId === projectId);
+      
+      if (!searchText) {
+         renderProjectRecordsList(allRecords.sort((a, b) => b.timestamp - a.timestamp));
+         return;
+      }
+      
+      const filtered = allRecords.filter(r => 
+        r.name.toLowerCase().includes(searchText) || 
+        (r.summary && r.summary.toLowerCase().includes(searchText))
+      );
+      
+      renderProjectRecordsList(filtered);
+    }
+
+    // 模擬儲存狀態 (實際應用中可能需要後端或更完善的 LocalStorage 結構)
+    function saveStateToStorage() {
+      // 這裡僅作為示範，實際可能需要儲存到 Backend API
+      localStorage.setItem('kbj_projects', JSON.stringify(state.projects));
+      localStorage.setItem('kbj_savedStats', JSON.stringify(state.savedStats));
+    }
+    
+    // 初始化載入
+    function loadStateFromStorage() {
+       const p = localStorage.getItem('kbj_projects');
+       if (p) state.projects = JSON.parse(p);
+       
+       const s = localStorage.getItem('kbj_savedStats');
+       if (s) state.savedStats = JSON.parse(s);
+       
+       renderSidebar();
+    }
+
+
     const ACI_COLORS = {
       0: "#000000", // ByBlock
       1: "#FF0000", // 紅色
@@ -8110,45 +8432,77 @@
     /**
      * 儲存統計結果
      */
+    // ==================== 統計功能 ====================
+
+    function openStatsNameModal() {
+      // 這裡應該先檢查是否有選取物件或統計資料
+      // 但為了簡化，直接打開
+      document.getElementById("statsNameModal").style.display = "flex";
+      // 預設名稱
+      document.getElementById("statsNameInput").value = "統計_" + new Date().toLocaleString();
+      
+      // 生成預覽 (這裡簡化，實際應顯示選取的內容摘要)
+      const preview = document.getElementById("statsPreview");
+      preview.innerHTML = `已選取 ${state.selectedSegments.length} 個物件`;
+    }
+
+    function closeStatsNameModal() {
+      document.getElementById("statsNameModal").style.display = "none";
+    }
+
     function saveStatsResult() {
-      if (!state.pendingStats) {
-        showNotification("沒有待儲存的統計資料", "error");
-        return;
+      // 如果有 pendingStats，優先使用
+      let statData = null;
+      let summary = "";
+      
+      if (state.pendingStats) {
+         statData = state.pendingStats;
+         summary = statData.summary || `共 ${statData.count || 0} 筆資料`;
+      } else if (state.selectedSegments && state.selectedSegments.length > 0) {
+         // Fallback to selected segments if no pending stats (though usually calculation sets pending)
+         statData = {
+            data: [...state.selectedSegments],
+            count: state.selectedSegments.length
+         };
+         summary = `共 ${state.selectedSegments.length} 個物件`;
+      } else {
+         showNotification("沒有待儲存的統計資料", "error");
+         return;
       }
 
       const nameInput = document.getElementById("statsNameInput");
-      const name =
-        nameInput?.value?.trim() || `統計 #${state.statsIdCounter + 1}`;
-      const historyBeforeSnapshot = captureTrackableActionSnapshot();
-
-      // 建立統計結果物件
-      const statsResult = {
-        id: ++state.statsIdCounter,
+      const name = nameInput?.value?.trim() || `統計 #${state.statsIdCounter + 1}`;
+      
+      const newStat = {
+        id: "stat_" + Date.now(),
         name: name,
-        ...state.pendingStats,
-        createdAt: new Date().toISOString(),
+        timestamp: Date.now(),
+        summary: summary,
+        projectId: null, // Default to Recent
+        ...statData
       };
-
-      // 儲存到陣列
-      state.savedStats.unshift(statsResult); // 新的放前面
-
-      // 關閉對話框
+      
+      state.savedStats.unshift(newStat); // Add to top
+      state.selectedSegments = [];
+      state.pendingStats = null;
+      
+      saveStateToStorage();
+      renderSidebar(); // Update new sidebar
+      
       closeStatsNameModal();
+      showNotification(`統計結果已儲存：${name}`);
+      
+      // Legacy support if needed
+      if (typeof updateStatsCount === 'function') updateStatsCount();
+    }
 
-      // 更新 UI
-      renderSavedStatsList();
-      updateStatsCount();
-
-      // 切換到統計頁籤
-      switchTab("stats");
-
-      recordTrackableAction(
-        "setObjectName",
-        historyBeforeSnapshot,
-        captureTrackableActionSnapshot(),
-      );
-
-      showNotification(`已儲存「${name}」`, "success");
+    function loadStats(statId) {
+       const stat = state.savedStats.find(s => s.id === statId);
+       if (!stat) return;
+       
+       showNotification(`已選取統計：${stat.name}`);
+       // TODO: Implement restoring selection or view based on stat data
+       console.log("Loaded stats:", stat);
     }
 
     /**
@@ -9301,6 +9655,9 @@
         const sw = document.getElementById('darkModeSwitch');
         if (sw) sw.checked = isDark;
         if (typeof updateDockStates === 'function') updateDockStates();
+        
+        // Initialize Projects & Stats
+        if (typeof loadStateFromStorage === 'function') loadStateFromStorage();
       }
     });
   </script>
