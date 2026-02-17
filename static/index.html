@@ -672,7 +672,7 @@
 
   <!-- 統計結果命名對話框 -->
   <div class="modal-overlay" id="statsNameModal">
-    <div class="modal" style="width: 450px">
+    <div class="modal" style="width: 520px">
       <div class="modal-header">
         <span class="modal-title">📊 儲存統計結果</span>
         <button class="modal-close" onclick="closeStatsNameModal()">
@@ -681,33 +681,24 @@
       </div>
       <div class="modal-body">
         <div style="margin-bottom: 16px">
-          <label style="
-                display: block;
-                font-size: 13px;
-                font-weight: 500;
-                margin-bottom: 8px;
-              ">統計名稱</label>
+          <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 8px;">統計名稱</label>
           <input type="text" class="form-input" id="statsNameInput" placeholder="例如：A棟 1F 外牆" style="width: 100%" />
         </div>
         <div id="statsPreview" class="stats-preview">
           <!-- 統計預覽 -->
         </div>
       </div>
-      <div class="modal-footer" style="justify-content: space-between;">
+      <div class="modal-footer" style="flex-direction: column; align-items: stretch; gap: 8px;">
+        <label style="font-size: 13px; font-weight: 500;">Project</label>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 12px; color: #999;">歸類至：</span>
           <select id="statsProjectSelect" class="form-input"
-                  style="width: auto; min-width: 140px; padding: 6px 10px; font-size: 13px;">
-            <option value="">不歸類 (Recent)</option>
+                  style="flex: 1; padding: 6px 10px; font-size: 13px; text-align: center;">
+            <option value="">--</option>
           </select>
-          <button class="btn btn-outline" style="padding: 5px 10px; font-size: 12px;"
-                  onclick="createProjectFromStatsModal()">+ 新專案</button>
-        </div>
-        <div style="display: flex; gap: 10px;">
-          <button class="btn btn-outline" onclick="closeStatsNameModal()">
-            取消
-          </button>
-          <button class="btn btn-primary" onclick="saveStatsResult()">
+          <button class="btn btn-outline"
+                  style="width: 32px; height: 32px; min-width: 32px; border-radius: 50%; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 16px;"
+                  onclick="createProjectFromStatsModal()">+</button>
+          <button class="btn btn-primary" onclick="saveStatsResult()" style="white-space: nowrap;">
             <span class="btn-icon">
               <svg viewBox="0 0 24 24">
                 <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
@@ -8430,6 +8421,17 @@
       }
 
       populateStatsProjectSelect();
+
+      // 滑鼠滾輪切換專案選單
+      const sel = document.getElementById("statsProjectSelect");
+      if (sel) {
+        sel.onwheel = function(e) {
+          e.preventDefault();
+          const dir = e.deltaY > 0 ? 1 : -1;
+          this.selectedIndex = Math.max(0, Math.min(this.options.length - 1, this.selectedIndex + dir));
+        };
+      }
+
       document.getElementById("statsNameModal").classList.add("show");
     }
 
@@ -8444,7 +8446,7 @@
     function populateStatsProjectSelect() {
       const select = document.getElementById("statsProjectSelect");
       if (!select) return;
-      let optionsHtml = '<option value="">不歸類 (Recent)</option>';
+      let optionsHtml = '<option value="">--</option>';
       state.projects.forEach((project) => {
         optionsHtml += `<option value="${project.id}">${project.name}</option>`;
       });
