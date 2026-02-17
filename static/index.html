@@ -201,54 +201,60 @@
         </div>
         </div>
 
-      <!-- 側邊欄內容 (simplified: upload + file info + results) -->
+      <!-- 側邊欄內容: 專案管理 + 歷史紀錄 -->
       <div class="sidebar-content" style="overflow-y: auto; overflow-x: hidden;">
-          <div class="sidebar-actions">
-            <div class="upload-btn-group">
-              <button class="btn btn-primary" id="uploadBtn">
-              <span class="btn-icon">
-                <svg viewBox="0 0 24 24">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="17 8 12 3 7 8" />
-                  <line x1="12" y1="3" x2="12" y2="15" />
-                </svg>
-              </span>
-                上傳 DXF
-            </button>
-              <button class="btn btn-outline" id="localPathBtn" title="適用於大型檔案 (90MB+)，繞過上傳限制">
-              <span class="btn-icon">
-                <svg viewBox="0 0 24 24">
-                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-                </svg>
-              </span>
-                本地路徑
-            </button>
-          </div>
-            <div class="file-status" id="fileStatus">尚未選擇檔案</div>
-            <button class="btn btn-secondary" id="uploadE2kBtn">
-              <span class="btn-icon">
-                <svg viewBox="0 0 24 24">
-                  <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" fill="none" stroke-width="2" />
-                  <line x1="3" y1="9" x2="21" y2="9" stroke="currentColor" stroke-width="2" />
-                  <line x1="9" y1="3" x2="9" y2="21" stroke="currentColor" stroke-width="2" />
-                </svg>
-              </span>
-              載入 E2K 結構圖
-            </button>
+
+          <!-- ===== 專案區塊 ===== -->
+          <div class="sidebar-projects-section">
+            <div class="sidebar-section-label">專案</div>
+
+            <!-- 新增專案按鈕 -->
+            <div class="sidebar-add-project-btn" id="addProjectBtn" onclick="openProjectNameModal()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="12" y1="11" x2="12" y2="17"/>
+                <line x1="9" y1="14" x2="15" y2="14"/>
+              </svg>
+              <span>新增專案</span>
+            </div>
+
+            <!-- 專案列表 -->
+            <div class="sidebar-projects-list" id="sidebarProjectsList">
+              <!-- 動態生成 -->
+            </div>
+
+            <!-- 瀏覽更多內容 (超過5個時顯示) -->
+            <div class="sidebar-browse-more" id="sidebarBrowseMore" style="display:none" onclick="showAllProjects()">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
+                <circle cx="5" cy="12" r="2"/>
+                <circle cx="12" cy="12" r="2"/>
+                <circle cx="19" cy="12" r="2"/>
+              </svg>
+              <span>瀏覽更多內容</span>
+            </div>
           </div>
 
-          <div class="stats-content">
-            <!-- 已儲存的統計結果列表 -->
-            <div class="stats-section stats-section--flex">
-              <div class="stats-section-title stats-section-title--with-count">
-                <span>統計結果</span>
-                <span id="savedStatsCount" class="stats-section-count">0 筆</span>
-              </div>
-              <div id="savedStatsList" class="saved-stats-list">
-                <div class="empty-state">
-                  <div class="empty-state-icon" style="font-size: 32px">📋</div>
-                  <div class="empty-state-text">框選範圍後點擊「統計選取」</div>
-                </div>
+          <!-- ===== 分隔線 + 歷史圖標 ===== -->
+          <div class="sidebar-history-divider">
+            <div class="sidebar-history-divider-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 4v6h6"/>
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+                <polyline points="12 7 12 12 16.5 14.5"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- ===== 歷史紀錄區塊 ===== -->
+          <div class="sidebar-history-section">
+            <div class="sidebar-section-label sidebar-section-label--recent">RECENT</div>
+
+            <!-- 歷史紀錄列表 -->
+            <div class="sidebar-history-list" id="sidebarHistoryList">
+              <div class="sidebar-empty-state">
+                <div class="sidebar-empty-icon">📊</div>
+                <div class="sidebar-empty-text">尚無統計紀錄</div>
               </div>
             </div>
           </div>
@@ -272,6 +278,7 @@
               <input type="checkbox" id="e2kVisibleToggle" checked />
             </div>
             <span id="fileName">-</span>
+            <div id="fileStatus">尚未選擇檔案</div>
             <select id="unitSelector" onchange="handleUnitChange()">
               <option value="auto">自動偵測</option>
               <option value="4">毫米 (mm)</option>
@@ -287,6 +294,8 @@
               <div id="statsProgressBar"></div>
             </div>
             <div id="currentSelectionInfo"></div>
+            <div id="savedStatsList"></div>
+            <span id="savedStatsCount">0 筆</span>
           </div>
       </div>
     </aside>
@@ -325,6 +334,8 @@
   <div class="dock-trigger"></div>
   <div class="dock-container" id="dockContainer">
     <div class="dock" id="dock">
+      <!-- ===== Group 1: Display Controls (Beige) ===== -->
+
       <!-- 1. Dark/Light Mode -->
       <div class="dock-item" id="dockThemeToggle" data-tooltip="明亮/黑暗模式">
         <div class="dock-icon dock-icon--theme">
@@ -335,43 +346,31 @@
         </div>
       </div>
 
-      <!-- 2. E2K Toggle (hidden until upload) -->
-      <div class="dock-item" id="dockE2kToggle" style="display:none" data-tooltip="E2K 結構圖">
-        <div class="dock-icon dock-icon--e2k">
-          <svg viewBox="0 0 24 24">
-            <rect x="4.5" y="4.5" width="15" height="15" rx="3" />
-            <path d="M9.5 4.5V19.5M14.5 4.5V19.5M4.5 9.5H19.5M4.5 14.5H19.5" />
+      <!-- 2. DXF Layer (upload → layer management + wall thickness) -->
+      <div class="dock-item" id="dockDxfLayer" data-tooltip="上傳 DXF 圖檔">
+        <div class="dock-icon dock-icon--dxf-layer">
+          <svg id="dockDxfLayerIcon" viewBox="0 0 24 24">
+            <!-- Initially: upload icon -->
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
           </svg>
         </div>
       </div>
 
-      <!-- 3. Layer Management -->
-      <div class="dock-item" id="dockLayerManage" style="display:none" data-tooltip="圖層管理">
-        <div class="dock-icon dock-icon--layers">
-          <svg viewBox="0 0 24 24">
-            <path d="M12 4L4 8.25L12 12.5L20 8.25L12 4Z" />
-            <path d="M4 12.75L12 17L20 12.75" />
-            <path d="M4 16.75L12 21L20 16.75" />
+      <!-- 3. E2K Structure (upload → structural display) -->
+      <div class="dock-item" id="dockE2kStructure" data-tooltip="上傳 E2K 結構檔">
+        <div class="dock-icon dock-icon--e2k-structure">
+          <svg id="dockE2kStructureIcon" viewBox="0 0 24 24">
+            <!-- Initially: upload icon with grid hint -->
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
           </svg>
         </div>
       </div>
 
-      <!-- Separator 1 -->
-      <div class="dock-separator"></div>
-
-      <!-- 4. Layer Calc Settings -->
-      <div class="dock-item" id="dockCalcSettings" style="display:none" data-tooltip="圖層計算設定">
-        <div class="dock-icon dock-icon--settings">
-          <svg viewBox="0 0 24 24">
-            <path d="M4 6H20M4 12H20M4 18H20" />
-            <circle cx="9" cy="6" r="2.2" fill="rgba(255,255,255,0.42)" />
-            <circle cx="15" cy="12" r="2.2" fill="rgba(255,255,255,0.42)" />
-            <circle cx="11" cy="18" r="2.2" fill="rgba(255,255,255,0.42)" />
-          </svg>
-        </div>
-      </div>
-
-      <!-- 5. Centerline Toggle -->
+      <!-- 4. Centerline Toggle -->
       <div class="dock-item" id="dockCenterlines" data-tooltip="顯示中心線">
         <div class="dock-icon dock-icon--centerlines">
           <svg viewBox="0 0 24 24">
@@ -382,7 +381,7 @@
         </div>
       </div>
 
-      <!-- 6. ID Points Toggle -->
+      <!-- 5. ID Points Toggle -->
       <div class="dock-item" id="dockIdPoints" data-tooltip="顯示識別點">
         <div class="dock-icon dock-icon--idpoints">
           <svg viewBox="0 0 24 24">
@@ -392,10 +391,12 @@
         </div>
       </div>
 
-      <!-- Separator 2 -->
+      <!-- Separator 1 -->
       <div class="dock-separator"></div>
 
-      <!-- 7. Calculate -->
+      <!-- ===== Group 2: Calculation (Blue) ===== -->
+
+      <!-- 6. Calculate -->
       <div class="dock-item" id="dockCalculate" data-tooltip="計算物件">
         <div class="dock-icon dock-icon--calculate">
           <svg viewBox="0 0 24 24">
@@ -406,7 +407,7 @@
         </div>
       </div>
 
-      <!-- 8. Statistics -->
+      <!-- 7. Statistics -->
       <div class="dock-item" id="dockStats" data-tooltip="統計選取">
         <div class="dock-icon dock-icon--stats">
           <svg viewBox="0 0 24 24">
@@ -416,6 +417,11 @@
           </svg>
         </div>
       </div>
+
+      <!-- Separator 2 -->
+      <div class="dock-separator"></div>
+
+      <!-- ===== Group 3: History ===== -->
 
       <div class="dock-item" id="dockUndo" data-tooltip="上一步 (Ctrl+Z)">
         <div class="dock-icon dock-icon--history">
@@ -432,6 +438,84 @@
             <path d="M15 14l5-5-5-5" />
             <path d="M20 9H10a6 6 0 0 0 0 12h2" />
           </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DXF Layer Dock Popup -->
+  <div class="dock-popup" id="dockDxfPopup">
+    <div class="dock-popup-header">
+      <span class="dock-popup-title" id="dockDxfPopupTitle">DXF 圖層</span>
+      <button class="dock-popup-close" onclick="closeDockDxfPopup()">&times;</button>
+    </div>
+    <div class="dock-popup-body" id="dockDxfPopupBody">
+      <div id="dxfLayerControls">
+        <div class="dock-popup-section">
+          <button class="dock-popup-btn" onclick="openLayerSelectModal(state.allLayers)">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 4L4 8.25L12 12.5L20 8.25L12 4Z" />
+              <path d="M4 12.75L12 17L20 12.75" />
+            </svg>
+            圖層選擇
+          </button>
+        </div>
+        <div class="dock-popup-divider"></div>
+        <div class="dock-popup-info">
+          <span id="dxfPopupLayerCount">0</span> 個圖層已選擇
+        </div>
+        <button class="dock-popup-btn dock-popup-btn--upload" onclick="document.getElementById('fileInput').click()">
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          重新上傳 DXF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- E2K Structure Dock Popup -->
+  <div class="dock-popup" id="dockE2kPopup">
+    <div class="dock-popup-header">
+      <span class="dock-popup-title" id="dockE2kPopupTitle">E2K 結構圖</span>
+      <button class="dock-popup-close" onclick="closeDockE2kPopup()">&times;</button>
+    </div>
+    <div class="dock-popup-body" id="dockE2kPopupBody">
+      <div id="e2kDisplayControls" style="display:none">
+        <div class="dock-popup-section">
+          <div class="dock-popup-toggle-row">
+            <span>顯示結構圖</span>
+            <label class="dock-popup-switch">
+              <input type="checkbox" id="dockE2kVisibleToggle" checked />
+              <span class="dock-popup-switch-slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="dock-popup-divider"></div>
+        <div class="dock-popup-section">
+          <label class="dock-popup-label">樓層選擇</label>
+          <select class="dock-popup-select" id="dockE2kStorySelect"></select>
+        </div>
+        <div class="dock-popup-info" id="dockE2kInfo">-</div>
+        <div class="dock-popup-divider"></div>
+        <div class="dock-popup-section" style="display:flex;gap:6px">
+          <button class="dock-popup-btn dock-popup-btn--upload" style="flex:1" onclick="document.getElementById('e2kFileInput').click()">
+            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            重新上傳
+          </button>
+          <button class="dock-popup-btn dock-popup-btn--danger" style="flex:1" onclick="removeE2k(); closeDockE2kPopup();">
+            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            </svg>
+            移除
+          </button>
         </div>
       </div>
     </div>
@@ -511,7 +595,7 @@
 
   <!-- 圖層選擇對話框 -->
   <div class="modal-overlay" id="layerSelectModal">
-    <div class="modal" style="width: 600px; max-width: 90%">
+    <div class="modal" style="width: 720px; max-width: 90%">
       <div class="modal-header">
         <span class="modal-title">📋 選擇要顯示的圖層</span>
         <button class="modal-close" onclick="closeLayerSelectModal()">
@@ -582,11 +666,15 @@
           <input type="text" class="form-input" id="modalSearchInput" placeholder="🔍 搜尋圖層名稱..." style="width: 100%"
             oninput="filterLayerList()" />
         </div>
+        <div style="display: flex; align-items: center; padding: 6px 12px; font-size: 12px; color: #999; border: 1px solid #eee; border-bottom: none; border-radius: 4px 4px 0 0; background: #f9f9f7;">
+          <span style="flex: 1;">圖層名稱</span>
+          <span style="width: 66px; text-align: center;" title="牆厚(cm)：設定後系統會自動偵測同圖層中距離=牆厚的平行線對，只計算較長者">牆厚(cm)</span>
+        </div>
         <div id="layerSelectList" style="
               max-height: 400px;
               overflow-y: auto;
               border: 1px solid #eee;
-              border-radius: 4px;
+              border-radius: 0 0 4px 4px;
             ">
           <!-- 動態生成圖層列表 -->
         </div>
@@ -1695,17 +1783,23 @@
       window.addEventListener("resize", resizeCanvas);
 
       // 檔案上傳
-      document.getElementById("uploadBtn").addEventListener("click", () => {
-        document.getElementById("fileInput").click();
-      });
+      const uploadBtn = document.getElementById("uploadBtn");
+      if (uploadBtn) {
+        uploadBtn.addEventListener("click", () => {
+          document.getElementById("fileInput").click();
+        });
+      }
       document
         .getElementById("fileInput")
         .addEventListener("change", handleFileSelect);
 
       // E2K 上傳按鈕
-      document.getElementById("uploadE2kBtn").addEventListener("click", () => {
-        document.getElementById("e2kFileInput").click();
-      });
+      const uploadE2kBtn = document.getElementById("uploadE2kBtn");
+      if (uploadE2kBtn) {
+        uploadE2kBtn.addEventListener("click", () => {
+          document.getElementById("e2kFileInput").click();
+        });
+      }
       document
         .getElementById("e2kFileInput")
         .addEventListener("change", handleE2kFileSelect);
@@ -2001,6 +2095,8 @@
         document.getElementById('e2kInfo').textContent =
           `${storyName} | 梁: ${storyData.beams.length} | 柱: ${storyData.columns.length} | 軸線: ${(storyData.grids || state.e2kGrids).length}`;
       }
+      // Sync dock popup info
+      updateDockE2kInfo();
       scheduleRender();
     }
 
@@ -2652,15 +2748,23 @@
           const isSelected = state.selectedLayers.includes(layerName);
           const isWall = isWallLayer(layerName);
 
+          // Get wall thickness from state or infer from name
+          const settings = state.layerSettings[layerName] || {};
+          let wallThickness = settings.wallThickness;
+          if (!wallThickness || wallThickness === 0) {
+            const inferred = inferWallThickness(layerName);
+            if (inferred) wallThickness = inferred;
+          }
+
           return `
-          <div class="layer-select-item" data-layer="${layerName}" 
+          <div class="layer-select-item" data-layer="${layerName}"
                style="padding: 10px 12px; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 10px; cursor: pointer; background: ${isSelected ? "#fff8e1" : "white"
             }; transition: background 0.2s;"
                onclick="toggleLayerSelection('${layerName.replace(
               /'/g,
               "\\'",
             )}')">
-            <input type="checkbox" ${isSelected ? "checked" : ""} 
+            <input type="checkbox" ${isSelected ? "checked" : ""}
                    style="width: 18px; height: 18px; cursor: pointer;"
                    onclick="event.stopPropagation(); toggleLayerSelection('${layerName.replace(
               /'/g,
@@ -2673,6 +2777,13 @@
               ? '<span style="font-size: 11px; background: #f5a623; color: white; padding: 2px 6px; border-radius: 3px;">牆</span>'
               : ""
             }
+            <input type="number" class="layer-wall-thickness-inline"
+                   data-layer="${layerName}"
+                   value="${wallThickness || ''}"
+                   min="0" step="1" placeholder="cm"
+                   title="牆厚(cm)"
+                   onclick="event.stopPropagation()"
+                   onchange="event.stopPropagation()">
           </div>
         `;
         })
@@ -2880,10 +2991,39 @@
         .classList.remove("show");
     }
 
-    // 從圖層名稱推斷牆厚度（如 WALL-12CM → 12）
+    // 從圖層名稱推斷牆厚度（多策略推斷，回傳 cm）
     function inferWallThickness(layerName) {
-      const match = layerName.match(/(\d+)\s*CM/i);
-      return match ? parseInt(match[1], 10) : null;
+      // Strategy 1: Explicit CM unit (e.g., "WALL-15CM", "室內牆-12cm")
+      let match = layerName.match(/(\d+)\s*CM\b/i);
+      if (match) return parseInt(match[1], 10);
+
+      // Strategy 2: Explicit MM unit (e.g., "W150MM")
+      match = layerName.match(/(\d+)\s*MM\b/i);
+      if (match) {
+        const mm = parseInt(match[1], 10);
+        if (mm >= 50 && mm <= 400) return Math.round(mm / 10);
+      }
+
+      // Strategy 3+4 only for wall layers
+      if (isWallLayer(layerName)) {
+        // Strategy 3: Number near wall keyword (e.g., "wall-15", "牆-12", "牆15")
+        match = layerName.match(/(?:wall|牆)[-_]?(\d+)/i);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (num >= 8 && num <= 30) return num;
+          if (num >= 50 && num <= 400) return Math.round(num / 10);
+        }
+
+        // Strategy 4: Keyword-based defaults
+        if (/隔間/.test(layerName)) return 10;
+        if (/RC/.test(layerName)) return 15;
+        if (/外牆/.test(layerName)) return 15;
+
+        // Strategy 5: Generic wall layer fallback
+        return 15;
+      }
+
+      return null;
     }
 
     // 渲染圖層計算設定列表
@@ -2976,6 +3116,16 @@
         alert("請至少選擇一個圖層");
         return;
       }
+
+      // Save wall thickness values from inline inputs before closing
+      document.querySelectorAll('.layer-wall-thickness-inline').forEach(input => {
+        const layerName = input.dataset.layer;
+        const val = parseFloat(input.value) || 0;
+        if (!state.layerSettings[layerName]) {
+          state.layerSettings[layerName] = {};
+        }
+        state.layerSettings[layerName].wallThickness = val;
+      });
 
       closeLayerSelectModal();
 
@@ -8186,15 +8336,20 @@
     function initDock() {
       const handlers = {
         dockThemeToggle: () => { toggleDarkMode(); updateDockStates(); },
-        dockE2kToggle: () => {
-          state.e2kVisible = !state.e2kVisible;
-          const cb = document.getElementById('e2kVisibleToggle');
-          if (cb) cb.checked = state.e2kVisible;
-          scheduleRender();
-          updateDockStates();
+        dockDxfLayer: () => {
+          if (state.permanentLayers.length > 0) {
+            openLayerSelectModal(state.allLayers);
+          } else {
+            document.getElementById('fileInput').click();
+          }
         },
-        dockLayerManage: () => { openLayerSelectModal(state.allLayers); },
-        dockCalcSettings: () => { openLayerCalcSettingsModal(); },
+        dockE2kStructure: () => {
+          if (state.e2kId) {
+            toggleDockE2kPopup();
+          } else {
+            document.getElementById('e2kFileInput').click();
+          }
+        },
         dockCenterlines: () => { toggleCenterlinesFromToolbar(); updateDockStates(); },
         dockIdPoints: () => { toggleIdPointsFromToolbar(); updateDockStates(); },
         dockCalculate: () => { calculateObjects(); },
@@ -8210,6 +8365,43 @@
             dockBounce(id);
             handler();
           });
+        }
+      });
+
+      // E2K popup controls
+      const dockE2kVisToggle = document.getElementById('dockE2kVisibleToggle');
+      if (dockE2kVisToggle) {
+        dockE2kVisToggle.addEventListener('change', (e) => {
+          state.e2kVisible = e.target.checked;
+          const sidebarCb = document.getElementById('e2kVisibleToggle');
+          if (sidebarCb) sidebarCb.checked = state.e2kVisible;
+          scheduleRender();
+          updateDockStates();
+        });
+      }
+      const dockE2kStorySelect = document.getElementById('dockE2kStorySelect');
+      if (dockE2kStorySelect) {
+        dockE2kStorySelect.addEventListener('change', (e) => {
+          loadE2kStoryElements(e.target.value);
+          // Sync sidebar select
+          const sidebarSel = document.getElementById('e2kStorySelect');
+          if (sidebarSel) sidebarSel.value = e.target.value;
+        });
+      }
+
+      // Close popups when clicking outside
+      document.addEventListener('click', (e) => {
+        const dxfPopup = document.getElementById('dockDxfPopup');
+        const e2kPopup = document.getElementById('dockE2kPopup');
+        const dxfBtn = document.getElementById('dockDxfLayer');
+        const e2kBtn = document.getElementById('dockE2kStructure');
+        if (dxfPopup && dxfPopup.classList.contains('visible') &&
+            !dxfPopup.contains(e.target) && !dxfBtn.contains(e.target)) {
+          closeDockDxfPopup();
+        }
+        if (e2kPopup && e2kPopup.classList.contains('visible') &&
+            !e2kPopup.contains(e.target) && !e2kBtn.contains(e.target)) {
+          closeDockE2kPopup();
         }
       });
 
@@ -8241,10 +8433,22 @@
         }
       }
 
-      // E2K toggle
-      const e2kItem = document.getElementById('dockE2kToggle');
+      // DXF Layer icon: show active when DXF loaded
+      const dxfItem = document.getElementById('dockDxfLayer');
+      if (dxfItem) {
+        dxfItem.classList.toggle('active', state.permanentLayers.length > 0);
+      }
+
+      // E2K Structure icon: show active when E2K loaded & visible
+      const e2kItem = document.getElementById('dockE2kStructure');
       if (e2kItem) {
         e2kItem.classList.toggle('active', state.e2kVisible && state.e2kId !== null);
+      }
+
+      // Sync E2K popup toggle
+      const dockE2kVis = document.getElementById('dockE2kVisibleToggle');
+      if (dockE2kVis && state.e2kId !== null) {
+        dockE2kVis.checked = state.e2kVisible;
       }
 
       // Centerlines
@@ -8440,24 +8644,117 @@
       });
     }
 
-    // Show dock items after DXF layers loaded
+    // Show dock items after DXF layers loaded — transition DXF icon to layer mode
     function showDockItemsAfterDxfLoad() {
-      const lm = document.getElementById('dockLayerManage');
-      const cs = document.getElementById('dockCalcSettings');
-      if (lm) lm.style.display = '';
-      if (cs) cs.style.display = '';
+      // Update DXF dock icon to layer management icon
+      const dxfIcon = document.getElementById('dockDxfLayerIcon');
+      if (dxfIcon) {
+        dxfIcon.innerHTML = '<path d="M12 4L4 8.25L12 12.5L20 8.25L12 4Z" /><path d="M4 12.75L12 17L20 12.75" /><path d="M4 16.75L12 21L20 16.75" />';
+      }
+      const dxfItem = document.getElementById('dockDxfLayer');
+      if (dxfItem) dxfItem.setAttribute('data-tooltip', '圖層管理');
+
+      // Show popup layer controls
+      const layerControls = document.getElementById('dxfLayerControls');
+      if (layerControls) layerControls.style.display = '';
+
+      // Update layer count in popup
+      const countEl = document.getElementById('dxfPopupLayerCount');
+      if (countEl) countEl.textContent = state.permanentLayers.length;
+
+      updateDockStates();
     }
 
-    // Show/hide E2K dock item
+    // Show/hide E2K dock item — transition E2K icon to structural mode
     function showDockE2kToggle() {
-      const el = document.getElementById('dockE2kToggle');
-      if (el) el.style.display = '';
+      // Update E2K dock icon to grid/structure icon
+      const e2kIcon = document.getElementById('dockE2kStructureIcon');
+      if (e2kIcon) {
+        e2kIcon.innerHTML = '<rect x="4.5" y="4.5" width="15" height="15" rx="3" /><path d="M9.5 4.5V19.5M14.5 4.5V19.5M4.5 9.5H19.5M4.5 14.5H19.5" />';
+      }
+      const e2kItem = document.getElementById('dockE2kStructure');
+      if (e2kItem) e2kItem.setAttribute('data-tooltip', 'E2K 結構圖');
+
+      // Show popup display controls
+      const displayControls = document.getElementById('e2kDisplayControls');
+      if (displayControls) displayControls.style.display = '';
+
+      // Sync story select in popup
+      syncDockE2kStorySelect();
+
+      // Update info in popup
+      updateDockE2kInfo();
+
       updateDockStates();
     }
     function hideDockE2kToggle() {
-      const el = document.getElementById('dockE2kToggle');
-      if (el) el.style.display = 'none';
+      // Revert E2K dock icon to upload icon
+      const e2kIcon = document.getElementById('dockE2kStructureIcon');
+      if (e2kIcon) {
+        e2kIcon.innerHTML = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />';
+      }
+      const e2kItem = document.getElementById('dockE2kStructure');
+      if (e2kItem) e2kItem.setAttribute('data-tooltip', '上傳 E2K 結構檔');
+
+      // Hide popup display controls
+      const displayControls = document.getElementById('e2kDisplayControls');
+      if (displayControls) displayControls.style.display = 'none';
+
       updateDockStates();
+    }
+
+    // Sync E2K story select in dock popup with sidebar data
+    function syncDockE2kStorySelect() {
+      const dockSelect = document.getElementById('dockE2kStorySelect');
+      const sidebarSelect = document.getElementById('e2kStorySelect');
+      if (!dockSelect || !sidebarSelect) return;
+      dockSelect.innerHTML = sidebarSelect.innerHTML;
+      if (state.e2kSelectedStory) {
+        dockSelect.value = state.e2kSelectedStory;
+      }
+    }
+
+    // Update E2K info display in dock popup
+    function updateDockE2kInfo() {
+      const sidebarInfo = document.getElementById('e2kInfo');
+      const dockInfo = document.getElementById('dockE2kInfo');
+      if (dockInfo && sidebarInfo) {
+        dockInfo.textContent = sidebarInfo.textContent;
+      }
+    }
+
+    // Dock popup toggle functions
+    function toggleDockDxfPopup() {
+      const popup = document.getElementById('dockDxfPopup');
+      if (!popup) return;
+      // Close E2K popup if open
+      closeDockE2kPopup();
+      popup.classList.toggle('visible');
+      // Update layer count when opening
+      if (popup.classList.contains('visible')) {
+        const countEl = document.getElementById('dxfPopupLayerCount');
+        if (countEl) countEl.textContent = state.permanentLayers.length;
+      }
+    }
+    function closeDockDxfPopup() {
+      const popup = document.getElementById('dockDxfPopup');
+      if (popup) popup.classList.remove('visible');
+    }
+    function toggleDockE2kPopup() {
+      const popup = document.getElementById('dockE2kPopup');
+      if (!popup) return;
+      // Close DXF popup if open
+      closeDockDxfPopup();
+      popup.classList.toggle('visible');
+      // Sync controls when opening
+      if (popup.classList.contains('visible') && state.e2kId) {
+        syncDockE2kStorySelect();
+        updateDockE2kInfo();
+      }
+    }
+    function closeDockE2kPopup() {
+      const popup = document.getElementById('dockE2kPopup');
+      if (popup) popup.classList.remove('visible');
     }
 
     // Floating info helpers
