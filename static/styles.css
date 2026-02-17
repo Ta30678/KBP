@@ -233,8 +233,8 @@ h6 {
 /* ==================== Sidebar (Apple Frosted Glass) ==================== */
 .sidebar {
   width: var(--sidebar-width);
-  background: rgba(255, 255, 255, 0.4);
-  border-right: 0.5px solid rgba(255, 255, 255, 0.25);
+  background: #f9fafb;
+  border-right: 1px solid #e5e7eb;
   display: flex;
   flex-direction: column;
   position: absolute;
@@ -243,12 +243,7 @@ h6 {
   top: 0;
   z-index: var(--z-fixed);
   transition: transform var(--apple-spring);
-  backdrop-filter: blur(60px) saturate(250%);
-  -webkit-backdrop-filter: blur(60px) saturate(250%);
-  box-shadow:
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.7),
-    0 0 0 0.5px rgba(0, 0, 0, 0.05),
-    0 8px 40px rgba(0, 0, 0, 0.08);
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.04);
   will-change: transform;
 }
 .app-container.sidebar-collapsed .sidebar {
@@ -1844,24 +1839,13 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
 }
 /* ==================== Sidebar iOS 26 Liquid Glass Upgrade ==================== */
 .sidebar {
-  color: #152447;
-  background: rgba(255, 255, 255, 0.1);
-  border-right: none;
-  backdrop-filter: blur(2px) url(#liquid_glass_filter);
-  -webkit-backdrop-filter: blur(2px) url(#liquid_glass_filter);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.18),
-    inset 6px 6px 16px rgba(255, 255, 255, 0.12),
-    0 10px 28px rgba(0, 0, 0, 0.35);
+  color: var(--text-primary);
+  background: #f9fafb;
+  border-right: 1px solid #e5e7eb;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.04);
   overflow: hidden;
-}
-@supports not (backdrop-filter: blur(2px) url(#liquid_glass_filter)) {
-  .sidebar {
-    background: linear-gradient(168deg, rgba(255, 255, 255, 0.82) 0%, rgba(236, 244, 255, 0.56) 42%, rgba(214, 227, 247, 0.42) 100%);
-    backdrop-filter: blur(42px) saturate(235%) contrast(108%);
-    -webkit-backdrop-filter: blur(42px) saturate(235%) contrast(108%);
-  }
 }
 .sidebar::before,
 .sidebar::after {
@@ -1869,18 +1853,7 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
   position: absolute;
   inset: 0;
   pointer-events: none;
-}
-.sidebar::before {
-  background:
-    radial-gradient(circle at 14% 9%, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0) 52%),
-    radial-gradient(circle at 90% 18%, rgba(95, 174, 255, 0.16) 0%, rgba(95, 174, 255, 0) 45%),
-    radial-gradient(circle at 78% 88%, rgba(90, 144, 255, 0.14) 0%, rgba(90, 144, 255, 0) 50%);
-  mix-blend-mode: screen;
-  opacity: 0.95;
-}
-.sidebar::after {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.08) 45%, rgba(255, 255, 255, 0.02) 100%);
-  z-index: 0;
+  display: none;
 }
 .sidebar > * {
   position: relative;
@@ -1936,6 +1909,10 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
 .sidebar .sidebar-logo-text {
   color: #0b1735;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+body.dark-mode .sidebar .sidebar-logo-text {
+  color: #e2e8f0;
+  text-shadow: none;
 }
 .sidebar .tab-switch {
   background: rgba(138, 161, 204, 0.28);
@@ -3083,41 +3060,31 @@ body.dark-mode .dock-popup-select {
   color: #ddd;
 }
 
-/* Sidebar adjustment to match dock liquid-glass language */
+/* Sidebar - clean solid background for readability */
 .sidebar {
-  border-right: 1px solid rgba(255, 255, 255, 0.36);
-  background:
-    linear-gradient(170deg, rgba(255, 255, 255, 0.38) 0%, rgba(238, 245, 255, 0.2) 45%, rgba(224, 236, 252, 0.22) 100%);
-  backdrop-filter: blur(22px) saturate(180%) brightness(1.03);
-  -webkit-backdrop-filter: blur(22px) saturate(180%) brightness(1.03);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.48),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.16),
-    inset 10px 10px 20px rgba(255, 255, 255, 0.08),
-    8px 0 30px rgba(8, 18, 42, 0.2);
+  border-right: 1px solid #e5e7eb;
+  background: #f9fafb;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.04);
   isolation: isolate;
 }
 
 .sidebar::after {
-  background: rgba(255, 255, 255, 0.08);
-  filter: url(#liquid_glass_filter);
-  opacity: 0.2;
+  background: none;
+  filter: none;
+  opacity: 0;
 }
 
 body.dark-mode .sidebar {
-  border-right-color: rgba(177, 205, 255, 0.26);
-  background:
-    linear-gradient(176deg, rgba(37, 50, 84, 0.48) 0%, rgba(22, 33, 62, 0.3) 45%, rgba(24, 37, 68, 0.36) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(214, 232, 255, 0.2),
-    inset 0 -1px 0 rgba(164, 194, 255, 0.12),
-    inset 8px 8px 18px rgba(145, 178, 255, 0.06),
-    10px 0 32px rgba(3, 7, 19, 0.44);
+  border-right-color: #2d3748;
+  background: #1a202c;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2);
 }
 
 body.dark-mode .sidebar::after {
-  background: rgba(158, 185, 255, 0.12);
-  opacity: 0.26;
+  background: none;
+  opacity: 0;
 }
 
 .sidebar .sidebar-actions,
