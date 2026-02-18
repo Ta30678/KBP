@@ -1655,8 +1655,14 @@
 
         item.innerHTML = `
           <div class="project-icon">
-             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+             <svg class="project-icon-svg project-icon-svg--closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+               <path d="M5.2 8.2h13.6"></path>
+               <path d="M6.9 9.8h10.2l-1.3 8H8.2l-1.3-8z"></path>
+             </svg>
+             <svg class="project-icon-svg project-icon-svg--open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+               <path d="M5.1 5.7h13.8"></path>
+               <path d="M4.7 8.1h14.6"></path>
+               <path d="M6.9 9.9h10.2l-1.3 8H8.2l-1.3-8z"></path>
              </svg>
           </div>
           <div class="project-name">${escapeHtml(project.name)}</div>

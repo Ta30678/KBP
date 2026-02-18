@@ -120,8 +120,8 @@
   --z-toast: 800;
   /* ===== Layout ===== */
   --sidebar-width: 320px;
-  --toolbar-height: 56px;
-  --statusbar-height: 36px;
+  --toolbar-height: 0px;
+  --statusbar-height: 0px;
   /* ===== Canvas/Grid ===== */
   --grid-color: rgba(51, 65, 85, 0.5);
   --canvas-bg: #000000;
@@ -956,7 +956,7 @@ h6 {
 /* main-content is always full width now */
 /* ==================== Toolbar ==================== */
 .toolbar {
-  display: flex;
+  display: none;
   justify-content: space-between;
   align-items: center;
   padding: var(--space-3) var(--space-6);
@@ -1194,7 +1194,7 @@ h6 {
 }
 /* ==================== Status Bar ==================== */
 .statusbar {
-  display: flex;
+  display: none;
   justify-content: space-between;
   align-items: center;
   padding: var(--space-2) var(--space-6);
