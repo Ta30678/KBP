@@ -2,7 +2,7 @@
 
 /* Section Headers */
 .sidebar-section {
-  padding: 0 16px;
+  padding: 12px 16px 0;
   margin-bottom: 24px;
 }
 
@@ -496,7 +496,7 @@
 
 .sidebar-section + .sidebar-section {
   border-top: 1px solid #e5e7eb;
-  padding-top: 16px;
+  padding-top: 12px;
 }
 
 .sidebar-section.mt-4 {
