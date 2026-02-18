@@ -116,6 +116,32 @@
   margin-left: 8px;
 }
 
+.project-item-delete-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #ef4444;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+  padding: 0;
+  margin-left: auto;
+}
+
+.project-item-delete-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.project-item-delete-btn:hover {
+  background: rgba(239, 68, 68, 0.15);
+}
+
 /* Recent Item (Timeline Style) */
 .recent-item {
   display: flex;
@@ -644,11 +670,10 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: var(--text-muted);
+  color: #ef4444;
   flex-shrink: 0;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease;
   padding: 0;
-  opacity: 0;
 }
 
 .recent-item-delete-btn svg {
@@ -656,13 +681,8 @@
   height: 14px;
 }
 
-.recent-item-main:hover .recent-item-delete-btn {
-  opacity: 1;
-}
-
 .recent-item-delete-btn:hover {
-  background: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
+  background: rgba(239, 68, 68, 0.15);
 }
 
 .project-record-delete-btn {
@@ -675,11 +695,10 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: var(--text-muted);
+  color: #ef4444;
   flex-shrink: 0;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease;
   padding: 0;
-  opacity: 0;
   margin-left: auto;
 }
 
@@ -688,13 +707,8 @@
   height: 16px;
 }
 
-.project-record-item:hover .project-record-delete-btn {
-  opacity: 1;
-}
-
 .project-record-delete-btn:hover {
-  background: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
+  background: rgba(239, 68, 68, 0.15);
 }
 
 /* ==================== Recent Item Expanded Stats Panel ==================== */

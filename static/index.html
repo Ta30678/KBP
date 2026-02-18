@@ -1613,6 +1613,14 @@
           </div>
           <div class="project-name">${escapeHtml(project.name)}</div>
           ${count > 0 ? `<div class="project-count">${count}</div>` : ''}
+          <button class="project-item-delete-btn"
+                  onclick="deleteProject(event, '${project.id}')"
+                  title="刪除專案">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+          </button>
         `;
         listContainer.appendChild(item);
       });
@@ -1662,19 +1670,19 @@
           <div class="recent-item-main" onclick="toggleRecentItemExpand(event, '${stat.id}')">
             <span class="recent-item-name" title="${escapeHtml(stat.name)}">${escapeHtml(stat.name)}</span>
             <span class="recent-item-date">${dateStr}</span>
+            <button class="recent-item-expand-btn"
+                    onclick="toggleRecentItemExpand(event, '${stat.id}')"
+                    title="展開詳情">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
             <button class="recent-item-delete-btn"
                     onclick="deleteStatFromSidebar(event, '${stat.id}')"
                     title="刪除紀錄">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-              </svg>
-            </button>
-            <button class="recent-item-expand-btn"
-                    onclick="toggleRecentItemExpand(event, '${stat.id}')"
-                    title="展開詳情">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 9 12 15 18 9"></polyline>
               </svg>
             </button>
           </div>
@@ -1755,11 +1763,14 @@
      */
     function deleteStatFromSidebar(event, statId) {
       event.stopPropagation();
+      const before = captureTrackableActionSnapshot();
       const idx = state.savedStats.findIndex(s => s.id === statId);
       if (idx < 0) return;
       state.savedStats.splice(idx, 1);
       saveStateToStorage();
       renderSidebar();
+      const after = captureTrackableActionSnapshot();
+      recordTrackableAction('deleteStatFromSidebar', before, after);
     }
 
     /**
@@ -1767,6 +1778,7 @@
      */
     function deleteStatFromProject(event, statId) {
       event.stopPropagation();
+      const before = captureTrackableActionSnapshot();
       const idx = state.savedStats.findIndex(s => s.id === statId);
       if (idx < 0) return;
       const projectId = state.savedStats[idx].projectId;
@@ -1774,6 +1786,37 @@
       saveStateToStorage();
       renderSidebar();
       if (projectId) refreshProjectRecords(projectId);
+      const after = captureTrackableActionSnapshot();
+      recordTrackableAction('deleteStatFromProject', before, after);
+    }
+
+    /**
+     * Delete a project from the sidebar
+     */
+    function deleteProject(event, projectId) {
+      event.stopPropagation();
+      const before = captureTrackableActionSnapshot();
+
+      const pIdx = state.projects.findIndex(p => p.id === projectId);
+      if (pIdx < 0) return;
+      state.projects.splice(pIdx, 1);
+
+      // Move project's stats back to recents (orphan them)
+      state.savedStats.forEach(s => {
+        if (s.projectId === projectId) s.projectId = null;
+      });
+
+      saveStateToStorage();
+      renderSidebar();
+
+      // Close project detail modal if open for this project
+      const modal = document.getElementById("projectDetailModal");
+      if (modal && modal.dataset.projectId === projectId) {
+        modal.classList.remove("show");
+      }
+
+      const after = captureTrackableActionSnapshot();
+      recordTrackableAction('deleteProject', before, after);
     }
 
     /**
@@ -1951,16 +1994,11 @@
     
     // 初始化載入
     function loadStateFromStorage() {
-       const p = localStorage.getItem('kbj_projects');
-       if (p) state.projects = JSON.parse(p);
+       // Clear all sidebar data on refresh — start fresh each session
+       state.projects = [];
+       state.savedStats = [];
 
-       const s = localStorage.getItem('kbj_savedStats');
-       if (s) {
-         const allStats = JSON.parse(s);
-         // Only keep project-bound stats; discard unattached recents on refresh
-         state.savedStats = allStats.filter(stat => stat.projectId);
-       }
-       // Persist cleaned-up list back
+       localStorage.setItem('kbj_projects', JSON.stringify(state.projects));
        localStorage.setItem('kbj_savedStats', JSON.stringify(state.savedStats));
 
        // Reset transient sidebar state
@@ -7831,6 +7869,9 @@
       calculateObjects: "計算物件",
       calculateSelectedStats: "統計選取",
       setObjectName: "設定物件名稱",
+      deleteStatFromSidebar: "刪除側邊欄紀錄",
+      deleteStatFromProject: "刪除專案紀錄",
+      deleteProject: "刪除專案",
     };
 
     function getTrackableActionLabel(actionType) {
@@ -7852,6 +7893,7 @@
         lastCalculationBatchId: state.lastCalculationBatchId ?? null,
         pendingStats: deepCloneHistoryState(state.pendingStats),
         savedStats: deepCloneHistoryState(state.savedStats || []),
+        projects: deepCloneHistoryState(state.projects || []),
         statsIdCounter: state.statsIdCounter || 0,
         statsNameModalOpen: Boolean(
           statsNameModal && statsNameModal.classList.contains("show"),
@@ -7871,8 +7913,11 @@
         ? deepCloneHistoryState(snapshot.pendingStats)
         : null;
       state.savedStats = deepCloneHistoryState(snapshot.savedStats || []);
+      state.projects = deepCloneHistoryState(snapshot.projects || state.projects || []);
       state.statsIdCounter = snapshot.statsIdCounter || 0;
 
+      saveStateToStorage();
+      renderSidebar();
       renderSavedStatsList();
       updateStatsCount();
 
