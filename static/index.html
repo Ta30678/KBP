@@ -885,7 +885,7 @@
                <circle cx="11" cy="11" r="8"></circle>
                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
              </svg>
-             <input type="text" id="projectSearchInput" placeholder="Search records..." oninput="filterProjectRecords()">
+             <input type="text" id="projectSearchInput" placeholder="搜尋紀錄..." oninput="filterProjectRecords()">
            </div>
            <button class="project-close-btn" onclick="closeProjectDetailModal()">
              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1659,9 +1659,17 @@
         item.ondragstart = (e) => handleDragStart(e, stat.id);
 
         item.innerHTML = `
-          <div class="recent-item-main" onclick="loadStats('${stat.id}')">
+          <div class="recent-item-main" onclick="toggleRecentItemExpand(event, '${stat.id}')">
             <span class="recent-item-name" title="${escapeHtml(stat.name)}">${escapeHtml(stat.name)}</span>
             <span class="recent-item-date">${dateStr}</span>
+            <button class="recent-item-delete-btn"
+                    onclick="deleteStatFromSidebar(event, '${stat.id}')"
+                    title="刪除紀錄">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
+            </button>
             <button class="recent-item-expand-btn"
                     onclick="toggleRecentItemExpand(event, '${stat.id}')"
                     title="展開詳情">
@@ -1740,6 +1748,32 @@
       if (item) {
         item.classList.toggle("is-expanded", state.expandedRecentItems.has(statId));
       }
+    }
+
+    /**
+     * Delete a stat record from the sidebar (Recents)
+     */
+    function deleteStatFromSidebar(event, statId) {
+      event.stopPropagation();
+      const idx = state.savedStats.findIndex(s => s.id === statId);
+      if (idx < 0) return;
+      state.savedStats.splice(idx, 1);
+      saveStateToStorage();
+      renderSidebar();
+    }
+
+    /**
+     * Delete a stat record from within a project detail modal
+     */
+    function deleteStatFromProject(event, statId) {
+      event.stopPropagation();
+      const idx = state.savedStats.findIndex(s => s.id === statId);
+      if (idx < 0) return;
+      const projectId = state.savedStats[idx].projectId;
+      state.savedStats.splice(idx, 1);
+      saveStateToStorage();
+      renderSidebar();
+      if (projectId) refreshProjectRecords(projectId);
     }
 
     /**
@@ -1839,9 +1873,16 @@
             <div class="record-index">${label}</div>
             <div class="record-info">
                <div class="record-title">${record.name}</div>
-               <div class="record-meta">${dateStr} • ${record.summary || '詳細資料'}</div>
+               <div class="record-meta">${dateStr} • ${record.centerlineCount != null ? record.centerlineCount + ' 條中心線, ' + (record.centerlineLengthM || 0).toFixed(2) + ' m' : (record.summary || '詳細資料')}</div>
             </div>
-            <!-- 可以添加操作按鈕：查看、移除等 -->
+            <button class="project-record-delete-btn"
+                    onclick="deleteStatFromProject(event, '${record.id}')"
+                    title="刪除紀錄">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
+            </button>
           `;
           listContainer.appendChild(item);
        });
@@ -1914,7 +1955,13 @@
        if (p) state.projects = JSON.parse(p);
 
        const s = localStorage.getItem('kbj_savedStats');
-       if (s) state.savedStats = JSON.parse(s);
+       if (s) {
+         const allStats = JSON.parse(s);
+         // Only keep project-bound stats; discard unattached recents on refresh
+         state.savedStats = allStats.filter(stat => stat.projectId);
+       }
+       // Persist cleaned-up list back
+       localStorage.setItem('kbj_savedStats', JSON.stringify(state.savedStats));
 
        // Reset transient sidebar state
        state.expandedRecentItems = new Set();
@@ -8655,7 +8702,10 @@
       
       if (state.pendingStats) {
          statData = state.pendingStats;
-         summary = statData.summary || `共 ${statData.count || 0} 筆資料`;
+         summary = statData.summary
+           || (statData.centerlineCount != null
+               ? `${statData.centerlineCount} 條中心線, ${(statData.centerlineLengthM || 0).toFixed(2)} m`
+               : `共 ${statData.count || 0} 筆資料`);
       } else if (state.selectedSegments && state.selectedSegments.length > 0) {
          // Fallback to selected segments if no pending stats (though usually calculation sets pending)
          statData = {
@@ -8711,7 +8761,6 @@
        const stat = state.savedStats.find(s => s.id === statId);
        if (!stat) return;
        
-       showNotification(`已選取統計：${stat.name}`);
        // TODO: Implement restoring selection or view based on stat data
        console.log("Loaded stats:", stat);
     }

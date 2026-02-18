@@ -287,7 +287,7 @@
 
 .project-search-bar {
   position: relative;
-  width: 280px;
+  width: 360px;
 }
 
 .project-search-bar svg {
@@ -302,7 +302,7 @@
 
 .project-search-bar input {
   width: 100%;
-  padding: 10px 12px 10px 36px;
+  padding: 10px 16px 10px 38px;
   background: rgba(255, 255, 255, 0.5);
   border: 1px solid rgba(0, 0, 0, 0.05);
   border-radius: 10px;
@@ -632,6 +632,71 @@
   transform: rotate(180deg);
 }
 
+/* ==================== Delete Buttons ==================== */
+
+.recent-item-delete-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+  padding: 0;
+  opacity: 0;
+}
+
+.recent-item-delete-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.recent-item-main:hover .recent-item-delete-btn {
+  opacity: 1;
+}
+
+.recent-item-delete-btn:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+}
+
+.project-record-delete-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+  padding: 0;
+  opacity: 0;
+  margin-left: auto;
+}
+
+.project-record-delete-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.project-record-item:hover .project-record-delete-btn {
+  opacity: 1;
+}
+
+.project-record-delete-btn:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+}
+
 /* ==================== Recent Item Expanded Stats Panel ==================== */
 
 .recent-item-details {
@@ -799,6 +864,16 @@ body.dark-mode .recent-item-expand-btn {
 body.dark-mode .recent-item-expand-btn:hover {
   background: rgba(255, 255, 255, 0.1);
   color: #a0aec0;
+}
+
+body.dark-mode .recent-item-delete-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+body.dark-mode .project-record-delete-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
 }
 
 body.dark-mode .recent-item-details-inner {
