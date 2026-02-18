@@ -19,7 +19,7 @@ from app.data.database import DatabaseManager
 from app.input.dxf_parser import DXFParser
 
 from app.business.wall_merger import WallMerger, CenterlineCalculator, parallel_groups_to_dict
-from app.business.geometry_utils import find_collinear_groups_by_layer, merge_collinear_chain, LineSegment
+from app.business.geometry_utils import find_collinear_groups_by_layer, merge_collinear_chain
 from app.input.e2k_parser import E2KParser
 
 
