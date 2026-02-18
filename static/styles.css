@@ -1919,11 +1919,15 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
 
 /* Show dock on trigger hover, self hover, or JS class */
 .dock-trigger:hover ~ .dock-container,
-.dock-container:hover,
-.dock-container.dock-visible {
+.dock-container:hover {
   transform: translateX(-50%) translateY(0);
   opacity: 1;
   pointer-events: auto;
+}
+.dock-container.dock-visible {
+  opacity: 1;
+  pointer-events: auto;
+  animation: dock-enter 420ms cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
 }
 
 /* Dock bar — liquid glass */
@@ -1952,11 +1956,18 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
   }
 }
 
-/* Separator between icon groups */
+/* Separator between icon groups — gradient glow */
 .dock-separator {
   width: 1px;
   height: 36px;
-  background: rgba(255, 255, 255, 0.3);
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    oklch(1 0 0 / 0.48) 28%,
+    oklch(1 0 0 / 0.48) 72%,
+    transparent
+  );
+  box-shadow: 0 0 5px oklch(1 0 0 / 0.22);
   margin: 0 4px;
   align-self: center;
   flex-shrink: 0;
@@ -2012,29 +2023,35 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
    These explicit backgrounds are kept as fallback but the reimplemented section's
    tint variables take visual precedence via the dock-icon base gradient. */
 
-/* ===== Tooltip (appears above icon on hover) ===== */
+/* ===== Tooltip (Liquid Glass style + spring entry) ===== */
 .dock-item::before {
   content: attr(data-tooltip);
   position: absolute;
   bottom: calc(100% + 10px);
   left: 50%;
-  transform: translateX(-50%) translateY(4px);
-  padding: 5px 12px;
-  background: rgba(30, 30, 30, 0.85);
-  backdrop-filter: blur(12px);
+  transform: translateX(-50%) translateY(6px) scale(0.96);
+  padding: 5px 13px;
+  background: oklch(0.14 0.02 240 / 0.84);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid oklch(1 0 0 / 0.14);
+  box-shadow: 0 4px 14px oklch(0 0 0 / 0.28);
   color: white;
   font-size: 12px;
   font-weight: 500;
-  border-radius: 8px;
+  letter-spacing: 0.01em;
+  border-radius: 9px;
   white-space: nowrap;
   opacity: 0;
-  transition: opacity 150ms ease, transform 150ms ease;
+  transition:
+    opacity 160ms var(--dock-ease, ease),
+    transform 200ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
   pointer-events: none;
   z-index: 10;
 }
 .dock-item:hover::before {
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
+  transform: translateX(-50%) translateY(0) scale(1);
 }
 
 /* ===== Active/Toggle State Indicator (dot below icon) ===== */
@@ -2049,16 +2066,59 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
   flex-shrink: 0;
 }
 
-/* ===== Click Bounce Animation ===== */
+/* ===== Click Bounce Animation (Formula G: spring overshoot) ===== */
 @keyframes dock-bounce {
-  0%   { transform: scale(1); }
-  20%  { transform: scale(0.88); }
-  50%  { transform: scale(1.08); }
-  70%  { transform: scale(0.96); }
-  100% { transform: scale(1); }
+  0%   { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(1); }
+  12%  { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(0.84); }
+  40%  { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(1.14); }
+  58%  { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(0.97); }
+  78%  { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(1.05); }
+  100% { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(1); }
 }
 .dock-item.bouncing .dock-icon {
-  animation: dock-bounce 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: dock-bounce 580ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* ===== Dock Entry Animation ===== */
+@keyframes dock-enter {
+  from {
+    transform: translateX(-50%) translateY(20px) scale(0.94);
+    opacity: 0;
+    filter: blur(4px);
+  }
+  to {
+    transform: translateX(-50%) translateY(0) scale(1);
+    opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+/* ===== Dock Exit Animation ===== */
+@keyframes dock-exit {
+  from {
+    transform: translateX(-50%) translateY(0) scale(1);
+    opacity: 1;
+    filter: blur(0px);
+  }
+  to {
+    transform: translateX(-50%) translateY(24px) scale(0.93);
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+.dock-container.dock-hiding {
+  animation: dock-exit 280ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+/* ===== Active Icon Pulse (subtle ring for flat design) ===== */
+@keyframes active-ping {
+  0%   { box-shadow: 0 2px 8px rgba(0,0,0,0.10), 0 1px 3px rgba(0,0,0,0.08), 0 0 0 0 rgba(80,45,20,0.30); }
+  60%  { box-shadow: 0 2px 8px rgba(0,0,0,0.10), 0 1px 3px rgba(0,0,0,0.08), 0 0 0 6px rgba(80,45,20,0); }
+  100% { box-shadow: 0 2px 8px rgba(0,0,0,0.10), 0 1px 3px rgba(0,0,0,0.08), 0 0 0 0 rgba(80,45,20,0); }
+}
+.dock-item.active .dock-icon {
+  animation: active-ping 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 /* ===== Disabled State ===== */
@@ -2127,7 +2187,7 @@ body.dark-mode .dock-separator {
   --dock-pad-x: 14px;
   --dock-extra-left: 0px;
   --dock-extra-right: 0px;
-  --dock-ease: cubic-bezier(0.22, 0.82, 0.24, 1);
+  --dock-ease: cubic-bezier(0.175, 0.885, 0.32, 1.275); /* Formula G: spring physics */
   position: relative;
   gap: var(--dock-gap);
   padding:
@@ -2195,18 +2255,15 @@ body.dark-mode .dock-separator {
   width: var(--dock-icon-size);
   height: var(--dock-icon-size);
   border-radius: 17px;
-  border: 1px solid rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(0, 0, 0, 0.07);
   transform-origin: 50% 100%;
   transform: translateY(calc(var(--dock-lift) * -1)) scale(var(--dock-scale));
-  background:
-    radial-gradient(120% 120% at 18% 12%, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.2) 38%, rgba(255, 255, 255, 0.04) 100%),
-    linear-gradient(145deg, var(--icon-tint-a, rgba(149, 168, 201, 0.74)) 0%, var(--icon-tint-b, rgba(82, 113, 171, 0.8)) 100%);
+  background: #ffddc2;
   box-shadow:
-    0 11px 24px rgba(12, 24, 56, 0.22),
-    0 3px 8px rgba(12, 24, 56, 0.15),
-    inset 0 1px 1px rgba(255, 255, 255, 0.8),
-    inset 0 -12px 16px rgba(28, 40, 92, 0.16);
+    0 2px 8px rgba(0, 0, 0, 0.10),
+    0 1px 3px rgba(0, 0, 0, 0.08);
   transition:
+    background-color 350ms cubic-bezier(0.175, 0.885, 0.32, 1.275),
     transform 220ms var(--dock-ease),
     box-shadow 220ms ease,
     filter 220ms ease;
@@ -2214,14 +2271,16 @@ body.dark-mode .dock-separator {
 }
 
 .dock-icon::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background:
-    radial-gradient(78% 45% at 22% 11%, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.08) 74%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.04) 52%, rgba(255, 255, 255, 0.06) 100%);
-  pointer-events: none;
+  display: none;
+}
+
+/* Hover — flat lift */
+.dock-icon:hover {
+  filter: brightness(0.95) saturate(1.1);
+  box-shadow:
+    0 0 0 2px rgba(80, 45, 20, 0.18),
+    0 4px 14px rgba(0, 0, 0, 0.13),
+    0 1px 4px rgba(0, 0, 0, 0.09);
 }
 
 /* Reflection removed by redesign */
@@ -2232,50 +2291,34 @@ body.dark-mode .dock-separator {
 .dock-icon svg {
   width: 24px;
   height: 24px;
-  stroke: rgba(255, 255, 255, 0.97);
+  stroke: rgba(80, 45, 20, 0.75);
   fill: none;
   stroke-width: 2.1;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.24));
 }
 
-/* Group 1: Display Controls - Beige/Cream palette */
+/* Theme Toggle — switches between off-white and terra cotta */
 .dock-icon--theme {
-  --icon-tint-a: rgba(225, 200, 155, 0.84);
-  --icon-tint-b: rgba(195, 160, 110, 0.88);
+  background: #eeece2;
 }
-.dock-icon--dxf-layer {
-  --icon-tint-a: rgba(218, 193, 150, 0.84);
-  --icon-tint-b: rgba(188, 153, 105, 0.88);
+.dock-item.active .dock-icon--theme {
+  background: #da7756;
 }
-.dock-icon--e2k-structure {
-  --icon-tint-a: rgba(212, 186, 145, 0.84);
-  --icon-tint-b: rgba(180, 146, 100, 0.88);
-}
-.dock-icon--centerlines {
-  --icon-tint-a: rgba(220, 198, 160, 0.84);
-  --icon-tint-b: rgba(190, 158, 115, 0.88);
-}
-.dock-icon--idpoints {
-  --icon-tint-a: rgba(215, 190, 152, 0.84);
-  --icon-tint-b: rgba(182, 150, 108, 0.88);
+.dock-item.active .dock-icon--theme svg {
+  stroke: rgba(255, 255, 255, 0.92);
 }
 
-/* Group 2: Calculation - Blue palette */
-.dock-icon--calculate {
-  --icon-tint-a: rgba(80, 140, 235, 0.85);
-  --icon-tint-b: rgba(45, 100, 210, 0.9);
+/* ===== Theme Toggle Spring Pop ===== */
+@keyframes theme-toggle-pop {
+  0%   { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(1); }
+  35%  { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(1.13); }
+  60%  { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(0.96); }
+  80%  { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(1.04); }
+  100% { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(1); }
 }
-.dock-icon--stats {
-  --icon-tint-a: rgba(70, 130, 225, 0.85);
-  --icon-tint-b: rgba(40, 95, 200, 0.9);
-}
-
-/* Group 3: History - Gray-blue */
-.dock-icon--history {
-  --icon-tint-a: rgba(156, 176, 208, 0.72);
-  --icon-tint-b: rgba(101, 129, 178, 0.82);
+.dock-icon--theme.theme-popping {
+  animation: theme-toggle-pop 420ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
 /* Dock group container for categorized icon groups */
@@ -2285,50 +2328,61 @@ body.dark-mode .dock-separator {
   gap: var(--dock-gap, 8px);
 }
 
+/* Formula C: Eco-Dark Mode — pure dark base, vibrant OKLCH accents */
 body.dark-mode .dock {
-  border-color: rgba(191, 217, 255, 0.38);
-  background:
-    linear-gradient(180deg, rgba(40, 55, 94, 0.62) 0%, rgba(22, 34, 66, 0.44) 100%);
+  border-color: oklch(0.65 0.08 220 / 0.38);
+  background: linear-gradient(160deg,
+    oklch(0.18 0.04 240 / 0.72) 0%,
+    oklch(0.12 0.03 245 / 0.56) 100%);
   box-shadow:
-    inset 0 1px 0 rgba(233, 243, 255, 0.34),
-    inset 0 -1px 0 rgba(146, 186, 255, 0.18),
-    0 18px 40px rgba(3, 7, 18, 0.58),
-    0 7px 20px rgba(3, 7, 18, 0.46);
+    inset 0 1px 0 oklch(0.85 0.06 220 / 0.34),
+    inset 0 -1px 0 oklch(0.55 0.08 220 / 0.18),
+    0 20px 48px oklch(0.05 0.02 240 / 0.72),
+    0 8px 24px oklch(0.05 0.02 240 / 0.52);
 }
 
 body.dark-mode .dock::before {
-  background: linear-gradient(180deg, rgba(227, 240, 255, 0.34) 0%, rgba(227, 240, 255, 0.04) 100%);
+  background: linear-gradient(180deg,
+    oklch(0.85 0.06 220 / 0.34) 0%,
+    oklch(0.85 0.06 220 / 0.04) 100%);
 }
 
 body.dark-mode .dock::after {
-  background: rgba(161, 186, 255, 0.1);
-  opacity: 0.34;
+  background: oklch(0.60 0.10 220 / 0.10);
+  opacity: 0.38;
 }
 
 body.dark-mode .dock-icon {
-  border-color: rgba(228, 239, 255, 0.46);
+  border-color: rgba(255, 255, 255, 0.12);
   box-shadow:
-    0 11px 24px rgba(4, 7, 20, 0.44),
-    0 3px 10px rgba(4, 7, 20, 0.35),
-    inset 0 1px 1px rgba(255, 255, 255, 0.44),
-    inset 0 -12px 16px rgba(10, 23, 57, 0.4);
+    0 2px 10px rgba(0, 0, 0, 0.35),
+    0 1px 4px rgba(0, 0, 0, 0.25);
 }
 
-/* Dark mode: slightly darker beige for display group */
-body.dark-mode .dock-icon--theme,
-body.dark-mode .dock-icon--dxf-layer,
-body.dark-mode .dock-icon--e2k-structure,
-body.dark-mode .dock-icon--centerlines,
-body.dark-mode .dock-icon--idpoints {
-  --icon-tint-a: rgba(190, 170, 138, 0.78);
-  --icon-tint-b: rgba(155, 128, 92, 0.84);
+/* Dark mode: slightly muted icon backgrounds */
+body.dark-mode .dock-icon--theme {
+  background: #d4d0c6;
+}
+body.dark-mode .dock-item.active .dock-icon--theme {
+  background: #c96645;
 }
 
-/* Dark mode: deeper blue for calculation group */
-body.dark-mode .dock-icon--calculate,
-body.dark-mode .dock-icon--stats {
-  --icon-tint-a: rgba(65, 120, 210, 0.82);
-  --icon-tint-b: rgba(35, 85, 185, 0.88);
+body.dark-mode .dock-separator {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    oklch(0.65 0.08 220 / 0.48) 28%,
+    oklch(0.65 0.08 220 / 0.48) 72%,
+    transparent
+  );
+}
+
+body.dark-mode .dock-icon:hover {
+  filter: brightness(0.92) saturate(1.08);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.22),
+    0 4px 14px rgba(0, 0, 0, 0.40),
+    0 1px 4px rgba(0, 0, 0, 0.28);
 }
 
 /* ===== Dock Popups (DXF Layer & E2K Structure) ===== */

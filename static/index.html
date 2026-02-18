@@ -349,9 +349,17 @@
       <!-- 1. Dark/Light Mode -->
       <div class="dock-item" id="dockThemeToggle" data-tooltip="明亮/黑暗模式">
         <div class="dock-icon dock-icon--theme">
-          <svg id="dockThemeIcon" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="4.5" />
-            <path d="M12 2.75V4.75M12 19.25V21.25M4.75 12H2.75M21.25 12H19.25M5.74 5.74L7.16 7.16M16.84 16.84L18.26 18.26M5.74 18.26L7.16 16.84M16.84 7.16L18.26 5.74" />
+          <svg id="dockThemeIcon" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Split day/night: right side = sun rays, left side = moon -->
+            <circle cx="12" cy="12" r="5.5"/>
+            <line x1="12" y1="6.5" x2="12" y2="17.5"/>
+            <!-- Right: sun rays -->
+            <line x1="17.9" y1="12" x2="20.5" y2="12"/>
+            <line x1="16.7" y1="7.7" x2="18.5" y2="5.9"/>
+            <line x1="16.7" y1="16.3" x2="18.5" y2="18.1"/>
+            <line x1="12" y1="2.5" x2="12" y2="5"/>
+            <!-- Left: moon crescent fill -->
+            <path d="M12 6.5 A5.5 5.5 0 0 0 12 17.5 Z" fill="rgba(255,255,255,0.22)" stroke="none"/>
           </svg>
         </div>
       </div>
@@ -359,11 +367,15 @@
       <!-- 2. DXF Layer (upload → layer management + wall thickness) -->
       <div class="dock-item" id="dockDxfLayer" data-tooltip="上傳 DXF 圖檔">
         <div class="dock-icon dock-icon--dxf-layer">
-          <svg id="dockDxfLayerIcon" viewBox="0 0 24 24">
-            <!-- Initially: upload icon -->
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
+          <svg id="dockDxfLayerIcon" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <!-- 3 stacked pages = DXF multi-layer -->
+            <rect x="4.5" y="9" width="12" height="9" rx="1.8" fill="rgba(255,255,255,0.08)"/>
+            <rect x="6.5" y="6.5" width="12" height="9" rx="1.8" fill="rgba(255,255,255,0.10)"/>
+            <rect x="8.5" y="4" width="12" height="9" rx="1.8" fill="rgba(255,255,255,0.12)"/>
+            <!-- Layer name lines on top page -->
+            <line x1="11" y1="7.2" x2="18" y2="7.2"/>
+            <line x1="11" y1="9.6" x2="18" y2="9.6"/>
+            <line x1="11" y1="12" x2="15.5" y2="12"/>
           </svg>
         </div>
       </div>
@@ -371,11 +383,16 @@
       <!-- 3. E2K Structure (upload → structural display) -->
       <div class="dock-item" id="dockE2kStructure" data-tooltip="上傳 E2K 結構檔">
         <div class="dock-icon dock-icon--e2k-structure">
-          <svg id="dockE2kStructureIcon" viewBox="0 0 24 24">
-            <!-- Initially: upload icon with grid hint -->
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
+          <svg id="dockE2kStructureIcon" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Structural frame: columns + beams + flanges (H-steel cross) -->
+            <line x1="6" y1="3.5" x2="6" y2="20.5"/>
+            <line x1="18" y1="3.5" x2="18" y2="20.5"/>
+            <line x1="3.5" y1="5" x2="20.5" y2="5"/>
+            <line x1="3.5" y1="12" x2="20.5" y2="12"/>
+            <line x1="3.5" y1="19" x2="20.5" y2="19"/>
+            <!-- Column caps (T-flanges at top) -->
+            <line x1="4" y1="3.5" x2="8" y2="3.5"/>
+            <line x1="16" y1="3.5" x2="20" y2="3.5"/>
           </svg>
         </div>
       </div>
@@ -383,10 +400,16 @@
       <!-- 4. Centerline Toggle -->
       <div class="dock-item" id="dockCenterlines" data-tooltip="顯示中心線">
         <div class="dock-icon dock-icon--centerlines">
-          <svg viewBox="0 0 24 24">
-            <path d="M3 8H21" stroke-dasharray="2.4 2.4" />
-            <path d="M3 12H7M10 12H14M17 12H21" />
-            <path d="M3 16H21" stroke-dasharray="2.4 2.4" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Wall top face (solid) -->
+            <line x1="3" y1="8" x2="21" y2="8"/>
+            <!-- Wall bottom face (solid) -->
+            <line x1="3" y1="16" x2="21" y2="16"/>
+            <!-- Centerline (dashed, engineering drawing standard) -->
+            <line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="4.5 2.8" stroke-width="1.5"/>
+            <!-- Center cross mark -->
+            <line x1="11.2" y1="10.5" x2="12.8" y2="10.5" stroke-width="1.4"/>
+            <line x1="12" y1="9.7" x2="12" y2="11.3" stroke-width="1.4"/>
           </svg>
         </div>
       </div>
@@ -394,9 +417,13 @@
       <!-- 5. ID Points Toggle -->
       <div class="dock-item" id="dockIdPoints" data-tooltip="顯示識別點">
         <div class="dock-icon dock-icon--idpoints">
-          <svg viewBox="0 0 24 24">
-            <path d="M12 4L20 12L12 20L4 12Z" />
-            <circle cx="12" cy="12" r="2.3" fill="rgba(255,255,255,0.9)" stroke="rgba(255,255,255,0.95)" stroke-width="1.3" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Pin head circle -->
+            <circle cx="12" cy="8.5" r="4"/>
+            <!-- Pin body tapering to point -->
+            <path d="M9.2 11.2 L12 21 L14.8 11.2"/>
+            <!-- Precision center dot -->
+            <circle cx="12" cy="8.5" r="1.6" fill="rgba(255,255,255,0.88)" stroke="none"/>
           </svg>
         </div>
       </div>
@@ -409,10 +436,16 @@
       <!-- 6. Calculate -->
       <div class="dock-item" id="dockCalculate" data-tooltip="計算物件">
         <div class="dock-icon dock-icon--calculate">
-          <svg viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="7" />
-            <path d="M12 3V6M12 18V21M3 12H6M18 12H21" />
-            <circle cx="12" cy="12" r="2.1" fill="rgba(255,255,255,0.9)" stroke="rgba(255,255,255,0.95)" stroke-width="1.2" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Integral sign ∫ (left side = sum/compute) -->
+            <path d="M9.5 4.5 Q8.2 4.5 8.2 5.8 L8.2 18.2 Q8.2 19.5 6.9 19.5"/>
+            <!-- Wall segments (right side = wall lines of varying length) -->
+            <line x1="12.5" y1="8" x2="20" y2="8"/>
+            <line x1="12.5" y1="12" x2="17" y2="12"/>
+            <line x1="12.5" y1="16" x2="19" y2="16"/>
+            <!-- Plus sign (summation accent) -->
+            <line x1="13.5" y1="4" x2="13.5" y2="6.4"/>
+            <line x1="12.3" y1="5.2" x2="14.7" y2="5.2"/>
           </svg>
         </div>
       </div>
@@ -420,10 +453,15 @@
       <!-- 7. Statistics -->
       <div class="dock-item" id="dockStats" data-tooltip="統計選取">
         <div class="dock-icon dock-icon--stats">
-          <svg viewBox="0 0 24 24">
-            <rect x="5" y="12.5" width="3.5" height="6.5" rx="1.2" fill="rgba(255,255,255,0.34)" />
-            <rect x="10.25" y="9" width="3.5" height="10" rx="1.2" fill="rgba(255,255,255,0.34)" />
-            <rect x="15.5" y="5.5" width="3.5" height="13.5" rx="1.2" fill="rgba(255,255,255,0.34)" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Axes -->
+            <line x1="3.5" y1="19" x2="21" y2="19"/>
+            <line x1="4.5" y1="5" x2="4.5" y2="19"/>
+            <!-- Area chart polyline (upward trend with dip) -->
+            <polyline points="5,17 8.5,10.5 12,13.5 16,7 20.5,9.5" stroke-width="1.9"/>
+            <!-- Area fill (semi-transparent) -->
+            <path d="M5 17 L8.5 10.5 L12 13.5 L16 7 L20.5 9.5 L20.5 19 L5 19 Z"
+                  fill="rgba(255,255,255,0.13)" stroke="none"/>
           </svg>
         </div>
       </div>
@@ -435,18 +473,28 @@
 
       <div class="dock-item" id="dockUndo" data-tooltip="上一步 (Ctrl+Z)">
         <div class="dock-icon dock-icon--history">
-          <svg viewBox="0 0 24 24">
-            <path d="M9 14L4 9l5-5" />
-            <path d="M4 9h10a6 6 0 0 1 0 12h-2" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Clock circle with gap for CCW arrow -->
+            <path d="M12 6.5 A5.5 5.5 0 1 0 7.2 10"/>
+            <!-- Counter-clockwise arrowhead -->
+            <polyline points="4.8 7.5 7.2 10 9.6 8"/>
+            <!-- Clock hands -->
+            <line x1="12" y1="8.5" x2="12" y2="12"/>
+            <line x1="12" y1="12" x2="15" y2="12"/>
           </svg>
         </div>
       </div>
 
       <div class="dock-item" id="dockRedo" data-tooltip="下一步 (Ctrl+Y)">
         <div class="dock-icon dock-icon--history">
-          <svg viewBox="0 0 24 24">
-            <path d="M15 14l5-5-5-5" />
-            <path d="M20 9H10a6 6 0 0 0 0 12h2" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Clock circle with gap for CW arrow (mirrored undo) -->
+            <path d="M12 6.5 A5.5 5.5 0 1 1 16.8 10"/>
+            <!-- Clockwise arrowhead -->
+            <polyline points="19.2 7.5 16.8 10 14.4 8"/>
+            <!-- Clock hands -->
+            <line x1="12" y1="8.5" x2="12" y2="12"/>
+            <line x1="12" y1="12" x2="9" y2="12"/>
           </svg>
         </div>
       </div>
@@ -9190,7 +9238,7 @@
       el.classList.remove('bouncing');
       void el.offsetWidth; // force reflow
       el.classList.add('bouncing');
-      setTimeout(() => el.classList.remove('bouncing'), 500);
+      setTimeout(() => el.classList.remove('bouncing'), 580);
     }
 
     function updateDockStates() {
@@ -9198,12 +9246,19 @@
       const themeIcon = document.getElementById('dockThemeIcon');
       const themeItem = document.getElementById('dockThemeToggle');
       if (themeIcon && themeItem) {
-        if (state.darkMode) {
-          themeIcon.innerHTML = '<path d="M14.8 3.2a8.8 8.8 0 1 0 6 14.6 8 8 0 0 1-6.8-10.7 7.8 7.8 0 0 1 .8-3.9z" fill="rgba(255,255,255,0.9)" stroke="rgba(255,255,255,0.56)" stroke-width="0.8" />';
-          themeItem.classList.add('active');
-        } else {
-          themeIcon.innerHTML = '<circle cx="12" cy="12" r="4.5" /><path d="M12 2.75V4.75M12 19.25V21.25M4.75 12H2.75M21.25 12H19.25M5.74 5.74L7.16 7.16M16.84 16.84L18.26 18.26M5.74 18.26L7.16 16.84M16.84 7.16L18.26 5.74" />';
-          themeItem.classList.remove('active');
+        const wasActive = themeItem.classList.contains('active');
+        const isActive = !!state.darkMode;
+        themeItem.classList.toggle('active', isActive);
+        if (wasActive !== isActive) {
+          const iconEl = themeItem.querySelector('.dock-icon');
+          if (iconEl) {
+            iconEl.classList.remove('theme-popping');
+            void iconEl.offsetWidth;
+            iconEl.classList.add('theme-popping');
+            iconEl.addEventListener('animationend', () => {
+              iconEl.classList.remove('theme-popping');
+            }, { once: true });
+          }
         }
       }
 
@@ -9409,7 +9464,10 @@
 
       container.addEventListener('mouseleave', () => {
         hideTimer = setTimeout(() => {
-          container.classList.remove('dock-visible');
+          container.classList.add('dock-hiding');
+          container.addEventListener('animationend', () => {
+            container.classList.remove('dock-visible', 'dock-hiding');
+          }, { once: true });
         }, 800);
       });
 
