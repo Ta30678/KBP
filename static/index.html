@@ -7,11 +7,11 @@
   <title>牆量計算工具 - Wall Quantity Calculator</title>
   <meta name="description" content="專業的牆量計算工具，從 DXF 建築平面圖自動計算牆體數量，支援平行牆偵測、中心線計算等功能。" />
 
-  <!-- Google Fonts: Inter for UI, Fira Code for data -->
+  <!-- Google Fonts: Inter + Lora for UI, Fira Code for data -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Lora:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
 
   <!-- Design System CSS -->
@@ -1916,7 +1916,7 @@
             <div class="record-index">${label}</div>
             <div class="record-info">
                <div class="record-title">${record.name}</div>
-               <div class="record-meta">${dateStr} • ${record.centerlineCount != null ? record.centerlineCount + ' 條中心線, ' + (record.centerlineLengthM || 0).toFixed(2) + ' m' : (record.summary || '詳細資料')}</div>
+               <div class="record-meta">${dateStr}</div>
             </div>
             <button class="project-record-delete-btn"
                     onclick="deleteStatFromProject(event, '${record.id}')"
