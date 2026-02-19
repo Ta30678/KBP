@@ -376,18 +376,7 @@
       <!-- 1. Dark/Light Mode -->
       <div class="dock-item" id="dockThemeToggle" data-tooltip="明亮/黑暗模式">
         <div class="dock-icon dock-icon--theme">
-          <svg id="dockThemeIcon" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <!-- Split day/night: right side = sun rays, left side = moon -->
-            <circle cx="12" cy="12" r="5.5"/>
-            <line x1="12" y1="6.5" x2="12" y2="17.5"/>
-            <!-- Right: sun rays -->
-            <line x1="17.9" y1="12" x2="20.5" y2="12"/>
-            <line x1="16.7" y1="7.7" x2="18.5" y2="5.9"/>
-            <line x1="16.7" y1="16.3" x2="18.5" y2="18.1"/>
-            <line x1="12" y1="2.5" x2="12" y2="5"/>
-            <!-- Left: moon crescent fill -->
-            <path d="M12 6.5 A5.5 5.5 0 0 0 12 17.5 Z" fill="rgba(255,255,255,0.22)" stroke="none"/>
-          </svg>
+          <img id="dockThemeIcon" src="bright-dark.png" alt="Light/Dark Mode" style="width: 100%; height: 100%; object-fit: contain; filter: grayscale(100%);">
         </div>
       </div>
 
@@ -470,16 +459,7 @@
       <!-- 7. Statistics -->
       <div class="dock-item" id="dockStats" data-tooltip="統計選取">
         <div class="dock-icon dock-icon--stats">
-          <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <!-- Axes -->
-            <line x1="3.5" y1="19" x2="21" y2="19"/>
-            <line x1="4.5" y1="5" x2="4.5" y2="19"/>
-            <!-- Area chart polyline (upward trend with dip) -->
-            <polyline points="5,17 8.5,10.5 12,13.5 16,7 20.5,9.5" stroke-width="1.9"/>
-            <!-- Area fill (semi-transparent) -->
-            <path d="M5 17 L8.5 10.5 L12 13.5 L16 7 L20.5 9.5 L20.5 19 L5 19 Z"
-                  fill="rgba(255,255,255,0.13)" stroke="none"/>
-          </svg>
+          <img src="statistics.png" alt="Statistics" style="width: 100%; height: 100%; object-fit: contain;">
         </div>
       </div>
 

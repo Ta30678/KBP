@@ -2300,15 +2300,17 @@ body.dark-mode .dock-separator {
 
 /* Theme Icon Special Styling */
 .dock-icon--theme {
-  background: linear-gradient(135deg, #FF9A9E 0%, #FECFEF 99%, #FECFEF 100%);
-  border-color: rgba(255,255,255,0.6);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 .dock-item.active .dock-icon--theme {
-  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+  background: transparent;
+  box-shadow: none;
 }
-.dock-icon--theme svg {
-  stroke: #fff;
-  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.2));
+.dock-icon--theme svg,
+.dock-icon--theme img {
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.2)) grayscale(100%);
 }
 
 .dock-group {
@@ -2348,10 +2350,12 @@ body.dark-mode .dock-icon svg {
 }
 
 body.dark-mode .dock-icon--theme {
-  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 body.dark-mode .dock-item.active .dock-icon--theme {
-  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+  background: transparent;
 }
 
 body.dark-mode .dock-separator {
