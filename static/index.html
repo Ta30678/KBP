@@ -7,11 +7,11 @@
   <title>牆量計算工具 - Wall Quantity Calculator</title>
   <meta name="description" content="專業的牆量計算工具，從 DXF 建築平面圖自動計算牆體數量，支援平行牆偵測、中心線計算等功能。" />
 
-  <!-- Google Fonts: Inter + Lora for UI, Fira Code for data -->
+  <!-- Google Fonts: Lora for sidebar, Fira Code for data -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Lora:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Lora:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
 
   <!-- Design System CSS -->
@@ -1656,13 +1656,14 @@
         item.innerHTML = `
           <div class="project-icon">
              <svg class="project-icon-svg project-icon-svg--closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-               <path d="M5.2 8.2h13.6"></path>
-               <path d="M6.9 9.8h10.2l-1.3 8H8.2l-1.3-8z"></path>
+               <line x1="7" y1="5" x2="17" y2="5"></line>
+               <line x1="7" y1="8" x2="17" y2="8"></line>
+               <rect x="4.5" y="9.5" width="15" height="10" rx="2"></rect>
              </svg>
              <svg class="project-icon-svg project-icon-svg--open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-               <path d="M5.1 5.7h13.8"></path>
-               <path d="M4.7 8.1h14.6"></path>
-               <path d="M6.9 9.9h10.2l-1.3 8H8.2l-1.3-8z"></path>
+               <line x1="7" y1="2" x2="17" y2="2"></line>
+               <line x1="7" y1="5" x2="17" y2="5"></line>
+               <rect x="4.5" y="9.5" width="15" height="10" rx="2"></rect>
              </svg>
           </div>
           <div class="project-name">${escapeHtml(project.name)}</div>
