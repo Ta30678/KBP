@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-TW">
 
 <head>
@@ -463,17 +463,7 @@
       <!-- 6. Calculate -->
       <div class="dock-item" id="dockCalculate" data-tooltip="計算物件">
         <div class="dock-icon dock-icon--calculate">
-          <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <!-- Integral sign ∫ (left side = sum/compute) -->
-            <path d="M9.5 4.5 Q8.2 4.5 8.2 5.8 L8.2 18.2 Q8.2 19.5 6.9 19.5"/>
-            <!-- Wall segments (right side = wall lines of varying length) -->
-            <line x1="12.5" y1="8" x2="20" y2="8"/>
-            <line x1="12.5" y1="12" x2="17" y2="12"/>
-            <line x1="12.5" y1="16" x2="19" y2="16"/>
-            <!-- Plus sign (summation accent) -->
-            <line x1="13.5" y1="4" x2="13.5" y2="6.4"/>
-            <line x1="12.3" y1="5.2" x2="14.7" y2="5.2"/>
-          </svg>
+          <img src="asical.png" alt="Calculate" style="width: 100%; height: 100%; object-fit: contain;">
         </div>
       </div>
 
@@ -947,11 +937,6 @@
     <div class="project-detail-window">
       <div class="project-detail-header">
         <div class="project-detail-title-group">
-           <div class="project-icon-large">
-             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-             </svg>
-           </div>
            <h2 class="project-detail-title" id="projectDetailTitle">Project Name</h2>
         </div>
         <div class="project-detail-actions">
@@ -970,15 +955,23 @@
            </button>
         </div>
       </div>
-      
       <div class="project-detail-body">
-         <div class="project-records-list" id="projectRecordsList">
-           <!-- 動態生成 Project 紀錄 (A, B, C...) -->
-         </div>
-         <div class="project-empty-state" id="projectEmptyState" style="display:none">
+        <div class="project-records-pane">
+          <div class="project-records-list" id="projectRecordsList">
+            <!-- Project records list -->
+          </div>
+          <div class="project-empty-state" id="projectEmptyState" style="display:none">
             沒有相關紀錄
-         </div>
+          </div>
+        </div>
+        <div class="project-detail-pane">
+          <div class="project-detail-placeholder" id="projectDetailPlaceholder">
+            Select a record to view details
+          </div>
+          <div class="project-detail-content" id="projectDetailContent" style="display:none"></div>
+        </div>
       </div>
+      
     </div>
   </div>
 
@@ -1041,7 +1034,7 @@
       statsIdCounter: 0, // 統計結果 ID 計數器
       sidebarSearchQuery: "", // 側邊欄搜尋關鍵字
       expandedRecentItems: new Set(), // 展開的 Recent 項目 ID
-      expandedProjectItems: new Set(), // 展開的 Project 項目 ID
+      selectedProjectRecordId: null, // currently selected record ID in Project modal
       actionHistory: [], // 可回復操作（上一步）
       actionFuture: [], // 可重做操作（下一步）
       maxActionHistory: 30, // 最多保留操作筆數
@@ -1841,19 +1834,129 @@
       }
     }
 
-    function toggleProjectItemExpand(event, statId) {
-      event.stopPropagation();
-      if (state.expandedProjectItems.has(statId)) {
-        state.expandedProjectItems.delete(statId);
+    function getRecordEditedTimestamp(record) {
+      if (!record || typeof record !== "object") return null;
+      const candidates = [record.updatedAt, record.timestamp];
+      for (const value of candidates) {
+        if (value == null) continue;
+        const parsed = typeof value === "number" ? value : Date.parse(value);
+        if (Number.isFinite(parsed)) return parsed;
+      }
+      return null;
+    }
+
+    function formatRelativeLastEdited(timestampMs) {
+      if (!Number.isFinite(timestampMs)) return "Last edited --";
+      const diffSeconds = Math.max(0, Math.floor((Date.now() - timestampMs) / 1000));
+
+      if (diffSeconds < 60) return "Last edited just now";
+
+      const diffMinutes = Math.floor(diffSeconds / 60);
+      if (diffMinutes < 60) {
+        return `Last edited ${diffMinutes} minute${diffMinutes === 1 ? "" : "s"} ago`;
+      }
+
+      const diffHours = Math.floor(diffMinutes / 60);
+      if (diffHours < 24) {
+        return `Last edited ${diffHours} hour${diffHours === 1 ? "" : "s"} ago`;
+      }
+
+      const diffDays = Math.floor(diffHours / 24);
+      if (diffDays < 30) {
+        return `Last edited ${diffDays} day${diffDays === 1 ? "" : "s"} ago`;
+      }
+
+      const diffMonths = Math.floor(diffDays / 30);
+      if (diffMonths < 12) {
+        return `Last edited ${diffMonths} month${diffMonths === 1 ? "" : "s"} ago`;
+      }
+
+      const diffYears = Math.floor(diffDays / 365);
+      return `Last edited ${diffYears} year${diffYears === 1 ? "" : "s"} ago`;
+    }
+
+    function renderProjectDetailContent(record) {
+      const placeholder = document.getElementById("projectDetailPlaceholder");
+      const content = document.getElementById("projectDetailContent");
+      if (!placeholder || !content) return;
+
+      if (!record) {
+        placeholder.style.display = "flex";
+        content.style.display = "none";
+        content.innerHTML = "";
+        return;
+      }
+
+      placeholder.style.display = "none";
+      content.style.display = "block";
+      content.innerHTML = `
+        <div class="project-detail-content-inner">
+          ${buildRecentStatsDetailHtml(record)}
+        </div>
+      `;
+    }
+
+    function syncProjectDetailSelection(visibleRecords) {
+      const records = Array.isArray(visibleRecords) ? visibleRecords : [];
+      const selectedId = state.selectedProjectRecordId;
+      const normalizedSelectedId = selectedId == null ? null : String(selectedId);
+
+      const matchedRecord =
+        normalizedSelectedId == null
+          ? null
+          : records.find((record) => String(record.id) === normalizedSelectedId) || null;
+
+      if (!matchedRecord) {
+        state.selectedProjectRecordId = null;
+        renderProjectDetailContent(null);
       } else {
-        state.expandedProjectItems.add(statId);
+        renderProjectDetailContent(matchedRecord);
       }
-      const item = document.querySelector(
-        `#projectRecordsList .project-record-item[data-stat-id="${statId}"]`
+
+      const listContainer = document.getElementById("projectRecordsList");
+      if (!listContainer) return;
+
+      const currentSelectedId =
+        state.selectedProjectRecordId == null
+          ? null
+          : String(state.selectedProjectRecordId);
+      listContainer.querySelectorAll(".project-record-row").forEach((item) => {
+        item.classList.toggle(
+          "is-active",
+          currentSelectedId !== null && item.dataset.statId === currentSelectedId,
+        );
+      });
+    }
+
+    function selectProjectRecord(recordId, visibleRecords) {
+      const records = Array.isArray(visibleRecords) ? visibleRecords : [];
+      const normalizedRecordId = String(recordId);
+      const matchedRecord =
+        records.find((record) => String(record.id) === normalizedRecordId) || null;
+
+      if (!matchedRecord) {
+        state.selectedProjectRecordId = null;
+      } else {
+        state.selectedProjectRecordId = matchedRecord.id;
+      }
+
+      syncProjectDetailSelection(records);
+    }
+
+    function getProjectRecordsForModal(projectId, searchText = "") {
+      const sorted = sortProjectRecordsByName(
+        state.savedStats.filter((s) => s.projectId === projectId),
       );
-      if (item) {
-        item.classList.toggle("is-expanded", state.expandedProjectItems.has(statId));
-      }
+      const normalizedSearch = (searchText || "").trim().toLowerCase();
+
+      if (!normalizedSearch) return sorted;
+
+      return sorted.filter((record) => {
+        const name = typeof record.name === "string" ? record.name.toLowerCase() : "";
+        const summary =
+          typeof record.summary === "string" ? record.summary.toLowerCase() : "";
+        return name.includes(normalizedSearch) || summary.includes(normalizedSearch);
+      });
     }
 
     /**
@@ -1880,7 +1983,14 @@
       const idx = state.savedStats.findIndex(s => s.id === statId);
       if (idx < 0) return;
       const projectId = state.savedStats[idx].projectId;
+      const isSelected =
+        state.selectedProjectRecordId != null &&
+        String(state.selectedProjectRecordId) === String(statId);
       state.savedStats.splice(idx, 1);
+      if (isSelected) {
+        state.selectedProjectRecordId = null;
+        renderProjectDetailContent(null);
+      }
       saveStateToStorage();
       renderSidebar();
       if (projectId) refreshProjectRecords(projectId);
@@ -1911,6 +2021,8 @@
       const modal = document.getElementById("projectDetailModal");
       if (modal && modal.dataset.projectId === projectId) {
         modal.classList.remove("show");
+        state.selectedProjectRecordId = null;
+        renderProjectDetailContent(null);
       }
 
       const after = captureTrackableActionSnapshot();
@@ -1957,11 +2069,14 @@
 
       const modal = document.getElementById("projectDetailModal");
       const title = document.getElementById("projectDetailTitle");
+      const searchInput = document.getElementById("projectSearchInput");
 
       title.textContent = project.name;
       modal.dataset.projectId = projectId;
       modal.classList.add("show");
-      state.expandedProjectItems = new Set();
+      if (searchInput) searchInput.value = "";
+      state.selectedProjectRecordId = null;
+      renderProjectDetailContent(null);
 
       refreshProjectRecords(projectId);
     }
@@ -1971,7 +2086,8 @@
      */
     function closeProjectDetailModal() {
       document.getElementById("projectDetailModal").classList.remove("show");
-      state.expandedProjectItems = new Set();
+      state.selectedProjectRecordId = null;
+      renderProjectDetailContent(null);
     }
 
     function sortProjectRecordsByName(records) {
@@ -1989,22 +2105,23 @@
       const listContainer = document.getElementById("projectRecordsList");
       const emptyState = document.getElementById("projectEmptyState");
       const searchInput = document.getElementById("projectSearchInput");
-      
+
       // Reset search
-      searchInput.value = "";
-      
-      const records = sortProjectRecordsByName(
-        state.savedStats.filter((s) => s.projectId === projectId)
-      ); // Alphabetical A-Z
-        
+      if (searchInput) searchInput.value = "";
+
+      const records = getProjectRecordsForModal(projectId, "");
+
       if (records.length === 0) {
         listContainer.style.display = "none";
         emptyState.style.display = "block";
+        listContainer.innerHTML = "";
       } else {
         listContainer.style.display = "flex";
         emptyState.style.display = "none";
         renderProjectRecordsList(records);
       }
+
+      syncProjectDetailSelection(records);
     }
 
     function renderProjectRecordsList(records) {
@@ -2012,39 +2129,28 @@
       listContainer.innerHTML = "";
 
       records.forEach((record) => {
-        const date = new Date(record.timestamp);
-        const dateStr = `${date.getMonth() + 1}/${date.getDate()}`;
-        const isExpanded = state.expandedProjectItems.has(record.id);
-        const detailHtml = buildRecentStatsDetailHtml(record);
+        const titleText = (record.name || "").trim() || "Untitled";
+        const titleHtml = escapeHtml(titleText);
+        const editedLabel = formatRelativeLastEdited(getRecordEditedTimestamp(record));
 
         const item = document.createElement("div");
-        item.className =
-          "project-record-item recent-item" + (isExpanded ? " is-expanded" : "");
-        item.dataset.statId = record.id;
+        item.className = "project-record-row";
+        item.dataset.statId = String(record.id);
+        item.onclick = () => selectProjectRecord(record.id, records);
         item.innerHTML = `
-          <div class="recent-item-main" onclick="toggleProjectItemExpand(event, '${record.id}')">
-            <span class="recent-item-name" title="${escapeHtml(record.name || "")}">${escapeHtml(record.name || "")}</span>
-            <span class="recent-item-date">${dateStr}</span>
-            <button class="recent-item-expand-btn"
-                    onclick="toggleProjectItemExpand(event, '${record.id}')"
-                    title="展開/收合">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </button>
+          <div class="project-record-main">
+            <div class="project-record-text">
+              <div class="project-record-title" title="${titleHtml}">${titleHtml}</div>
+              <div class="project-record-meta">${editedLabel}</div>
+            </div>
             <button class="project-record-delete-btn"
                     onclick="deleteStatFromProject(event, '${record.id}')"
-                    title="刪除">
+                    title="Delete">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
               </svg>
             </button>
-          </div>
-          <div class="recent-item-details">
-            <div class="recent-item-details-inner">
-              ${detailHtml}
-            </div>
           </div>
         `;
         listContainer.appendChild(item);
@@ -2084,24 +2190,27 @@
     }
 
     function filterProjectRecords() {
-      const searchText = document.getElementById("projectSearchInput").value.toLowerCase();
+      const searchInput = document.getElementById("projectSearchInput");
+      const searchText = searchInput ? searchInput.value : "";
       const projectId = document.getElementById("projectDetailModal").dataset.projectId;
-      
+
       if (!projectId) return;
-      
-      const allRecords = state.savedStats.filter(s => s.projectId === projectId);
-      
-      if (!searchText) {
-         renderProjectRecordsList(sortProjectRecordsByName([...allRecords]));
-         return;
+
+      const records = getProjectRecordsForModal(projectId, searchText);
+      const listContainer = document.getElementById("projectRecordsList");
+      const emptyState = document.getElementById("projectEmptyState");
+
+      if (records.length === 0) {
+        listContainer.style.display = "none";
+        listContainer.innerHTML = "";
+        emptyState.style.display = "block";
+      } else {
+        listContainer.style.display = "flex";
+        emptyState.style.display = "none";
+        renderProjectRecordsList(records);
       }
-      
-      const filtered = allRecords.filter(r => 
-        r.name.toLowerCase().includes(searchText) || 
-        (r.summary && r.summary.toLowerCase().includes(searchText))
-      );
-      
-      renderProjectRecordsList(sortProjectRecordsByName(filtered));
+
+      syncProjectDetailSelection(records);
     }
 
     // 模擬儲存狀態 (實際應用中可能需要後端或更完善的 LocalStorage 結構)
@@ -2122,7 +2231,7 @@
 
        // Reset transient sidebar state
        state.expandedRecentItems = new Set();
-       state.expandedProjectItems = new Set();
+       state.selectedProjectRecordId = null;
        state.sidebarSearchQuery = "";
 
        renderSidebar();
