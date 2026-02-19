@@ -308,6 +308,33 @@
             <span id="savedStatsCount">0 筆</span>
           </div>
       </div>
+
+      <!-- Mini Sidebar Content (Visible when collapsed) -->
+      <div class="sidebar-mini-content">
+        <!-- 1. Top: Logo Icon (Framed) -->
+        <div class="mini-sidebar-item mini-sidebar-logo" title="Expand">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="9" y1="3" x2="9" y2="21"></line>
+          </svg>
+        </div>
+        
+        <!-- 2. Middle: New Icon (Layout/Grid - Framed) -->
+        <div class="mini-sidebar-item" title="Layout">
+           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+             <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+             <line x1="3" y1="9" x2="21" y2="9"></line>
+             <line x1="9" y1="21" x2="9" y2="9"></line>
+           </svg>
+        </div>
+
+        <!-- 3. Bottom: Project Icon (Framed) -->
+        <div class="mini-sidebar-item" title="Projects">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </div>
+      </div>
     </aside>
 
     <!-- 主內容區 -->
@@ -1014,6 +1041,7 @@
       statsIdCounter: 0, // 統計結果 ID 計數器
       sidebarSearchQuery: "", // 側邊欄搜尋關鍵字
       expandedRecentItems: new Set(), // 展開的 Recent 項目 ID
+      expandedProjectItems: new Set(), // 展開的 Project 項目 ID
       actionHistory: [], // 可回復操作（上一步）
       actionFuture: [], // 可重做操作（下一步）
       maxActionHistory: 30, // 最多保留操作筆數
@@ -1813,6 +1841,21 @@
       }
     }
 
+    function toggleProjectItemExpand(event, statId) {
+      event.stopPropagation();
+      if (state.expandedProjectItems.has(statId)) {
+        state.expandedProjectItems.delete(statId);
+      } else {
+        state.expandedProjectItems.add(statId);
+      }
+      const item = document.querySelector(
+        `#projectRecordsList .project-record-item[data-stat-id="${statId}"]`
+      );
+      if (item) {
+        item.classList.toggle("is-expanded", state.expandedProjectItems.has(statId));
+      }
+    }
+
     /**
      * Delete a stat record from the sidebar (Recents)
      */
@@ -1918,6 +1961,7 @@
       title.textContent = project.name;
       modal.dataset.projectId = projectId;
       modal.classList.add("show");
+      state.expandedProjectItems = new Set();
 
       refreshProjectRecords(projectId);
     }
@@ -1927,6 +1971,15 @@
      */
     function closeProjectDetailModal() {
       document.getElementById("projectDetailModal").classList.remove("show");
+      state.expandedProjectItems = new Set();
+    }
+
+    function sortProjectRecordsByName(records) {
+      return records.sort((a, b) =>
+        (a.name || "").localeCompare(b.name || "", "zh-TW", {
+          sensitivity: "base",
+        })
+      );
     }
 
     /**
@@ -1940,9 +1993,9 @@
       // Reset search
       searchInput.value = "";
       
-      const records = state.savedStats
-        .filter(s => s.projectId === projectId)
-        .sort((a, b) => a.name.localeCompare(b.name, 'zh-TW', { sensitivity: 'base' })); // Alphabetical A-Z
+      const records = sortProjectRecordsByName(
+        state.savedStats.filter((s) => s.projectId === projectId)
+      ); // Alphabetical A-Z
         
       if (records.length === 0) {
         listContainer.style.display = "none";
@@ -1955,35 +2008,47 @@
     }
 
     function renderProjectRecordsList(records) {
-       const listContainer = document.getElementById("projectRecordsList");
-       listContainer.innerHTML = "";
-       
-       const labels = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-       
-       records.forEach((record, index) => {
-          const label = index < labels.length ? labels[index] : (index + 1);
-          const date = new Date(record.timestamp);
-          const dateStr = `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
-          
-          const item = document.createElement("div");
-          item.className = "project-record-item";
-          item.innerHTML = `
-            <div class="record-index">${label}</div>
-            <div class="record-info">
-               <div class="record-title">${record.name}</div>
-               <div class="record-meta">${dateStr}</div>
-            </div>
+      const listContainer = document.getElementById("projectRecordsList");
+      listContainer.innerHTML = "";
+
+      records.forEach((record) => {
+        const date = new Date(record.timestamp);
+        const dateStr = `${date.getMonth() + 1}/${date.getDate()}`;
+        const isExpanded = state.expandedProjectItems.has(record.id);
+        const detailHtml = buildRecentStatsDetailHtml(record);
+
+        const item = document.createElement("div");
+        item.className =
+          "project-record-item recent-item" + (isExpanded ? " is-expanded" : "");
+        item.dataset.statId = record.id;
+        item.innerHTML = `
+          <div class="recent-item-main" onclick="toggleProjectItemExpand(event, '${record.id}')">
+            <span class="recent-item-name" title="${escapeHtml(record.name || "")}">${escapeHtml(record.name || "")}</span>
+            <span class="recent-item-date">${dateStr}</span>
+            <button class="recent-item-expand-btn"
+                    onclick="toggleProjectItemExpand(event, '${record.id}')"
+                    title="展開/收合">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
             <button class="project-record-delete-btn"
                     onclick="deleteStatFromProject(event, '${record.id}')"
-                    title="刪除紀錄">
+                    title="刪除">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
               </svg>
             </button>
-          `;
-          listContainer.appendChild(item);
-       });
+          </div>
+          <div class="recent-item-details">
+            <div class="recent-item-details-inner">
+              ${detailHtml}
+            </div>
+          </div>
+        `;
+        listContainer.appendChild(item);
+      });
     }
 
     /**
@@ -2020,7 +2085,6 @@
 
     function filterProjectRecords() {
       const searchText = document.getElementById("projectSearchInput").value.toLowerCase();
-      const listContainer = document.getElementById("projectRecordsList");
       const projectId = document.getElementById("projectDetailModal").dataset.projectId;
       
       if (!projectId) return;
@@ -2028,7 +2092,7 @@
       const allRecords = state.savedStats.filter(s => s.projectId === projectId);
       
       if (!searchText) {
-         renderProjectRecordsList(allRecords.sort((a, b) => b.timestamp - a.timestamp));
+         renderProjectRecordsList(sortProjectRecordsByName([...allRecords]));
          return;
       }
       
@@ -2037,7 +2101,7 @@
         (r.summary && r.summary.toLowerCase().includes(searchText))
       );
       
-      renderProjectRecordsList(filtered);
+      renderProjectRecordsList(sortProjectRecordsByName(filtered));
     }
 
     // 模擬儲存狀態 (實際應用中可能需要後端或更完善的 LocalStorage 結構)
@@ -2058,6 +2122,7 @@
 
        // Reset transient sidebar state
        state.expandedRecentItems = new Set();
+       state.expandedProjectItems = new Set();
        state.sidebarSearchQuery = "";
 
        renderSidebar();
@@ -9339,6 +9404,7 @@
         let anchorIndex = 0;
         let anchorFactor = -1;
 
+        // Calculate initial factors and scales
         items.forEach((item, index) => {
           const shift = parseFloat(item.style.getPropertyValue('--dock-shift')) || 0;
           const rect = item.getBoundingClientRect();
@@ -9346,9 +9412,16 @@
           const baseCenter = currentCenter - shift;
 
           const dist = Math.abs(pointerX - currentCenter);
-          const factor = dist < EFFECT_RADIUS
-            ? 0.5 * (1 + Math.cos(Math.PI * dist / EFFECT_RADIUS))
-            : 0;
+          
+          // Smoother bell curve for magnification
+          let factor = 0;
+          if (dist < EFFECT_RADIUS) {
+            // Use a Gaussian-like curve for smoother falloff
+            const x = dist / EFFECT_RADIUS;
+            factor = Math.cos(Math.PI * 0.5 * x); 
+            factor = factor * factor; // Square it for smoother ease-in/out
+          }
+
           const scale = 1 + (MAX_SCALE_DELTA * factor);
 
           factors.push(factor);
@@ -9365,9 +9438,11 @@
           }
         });
 
+        // Compute shifts to maintain spacing
         const halfExtraWidths = scales.map((scale) => (iconSize * (scale - 1)) / 2);
         const targetCenters = [...baseCenters];
 
+        // Propagate shifts outwards from the anchor (peak) item
         for (let i = anchorIndex + 1; i < items.length; i += 1) {
           const baseStep = baseSteps[i - 1];
           const minCenter =
@@ -9401,6 +9476,10 @@
           const shift = targetCenter - baseCenter;
           const scale = scales[index];
           const lift = MAX_LIFT * factors[index];
+
+          // Apply reduced damping for snappier response
+          const currentShift = parseFloat(item.style.getPropertyValue('--dock-shift')) || 0;
+          const newShift = currentShift + (shift - currentShift) * 0.3; // Simple lerp for smoothing
 
           item.style.setProperty('--dock-shift', `${shift.toFixed(2)}px`);
           item.style.setProperty('--dock-scale', scale.toFixed(4));

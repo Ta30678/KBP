@@ -1325,33 +1325,209 @@ body.dark-mode .sidebar-new-project-cancel:hover {
   background: rgba(255, 251, 243, 0.55);
 }
 
-#projectDetailModal .project-record-item {
-  padding: 14px 26px;
-  border-bottom: 1px solid #e7e0d4;
-  transition: background 220ms cubic-bezier(0.22, 0.82, 0.24, 1);
+#projectDetailModal .project-records-list {
+  gap: 0;
 }
 
-#projectDetailModal .project-record-item:hover {
+#projectDetailModal .project-record-item {
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  border-bottom: 1px solid #e7e0d4;
+}
+
+#projectDetailModal .project-record-item:last-child {
+  border-bottom: none;
+}
+
+#projectDetailModal .project-record-item .recent-item-main {
+  padding: 14px 26px;
+  border-radius: 0;
+  gap: 10px;
+}
+
+#projectDetailModal .project-record-item .recent-item-main:hover {
   background: rgba(189, 93, 58, 0.08);
 }
 
-#projectDetailModal .record-index {
-  display: none;
-}
-
-#projectDetailModal .record-title {
-  margin-bottom: 4px;
+#projectDetailModal .project-record-item .recent-item-name {
   color: var(--terra-text);
   font-size: 16px;
   font-weight: 500;
 }
 
-#projectDetailModal .record-meta {
+#projectDetailModal .project-record-item .recent-item-date {
   color: var(--terra-text-muted);
   font-size: 12px;
   font-family: "Lora", var(--font-sans);
 }
 
+#projectDetailModal .project-record-item .recent-item-expand-btn {
+  color: var(--terra-text-muted);
+}
+
+#projectDetailModal .project-record-item .recent-item-expand-btn:hover {
+  background: rgba(133, 121, 106, 0.15);
+  color: var(--terra-text);
+}
+
+#projectDetailModal .project-record-item .project-record-delete-btn {
+  margin-left: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+#projectDetailModal .project-record-item .project-record-delete-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+#projectDetailModal .project-record-item .project-record-delete-btn:hover {
+  background: rgba(239, 68, 68, 0.18);
+}
+
+#projectDetailModal .project-record-item .recent-item-details-inner {
+  margin: 0;
+  padding: 8px 26px 14px;
+  border-top: 1px solid #ece4d7;
+  background: rgba(255, 250, 241, 0.65);
+}
+
+#projectDetailModal .project-record-item .recent-stats-table th {
+  color: #7f7363;
+  border-bottom-color: #ddd3c2;
+}
+
+#projectDetailModal .project-record-item .recent-stats-table td {
+  color: var(--terra-text);
+  border-bottom-color: #ece4d7;
+}
+
+#projectDetailModal .project-record-item .recent-stats-table tfoot td {
+  border-top-color: #d8cebc;
+  color: var(--terra-text);
+}
+
+#projectDetailModal .project-record-item .recent-stats-table tfoot td:last-child {
+  color: #2f8f61;
+}
+
+#projectDetailModal .project-record-item .recent-stats-summary-row {
+  color: var(--terra-text-muted);
+}
+
 #projectDetailModal .project-empty-state {
   color: var(--terra-text-muted);
+}
+
+/* ==================== Mini Sidebar (Collapsed State) ==================== */
+
+:root {
+  --sidebar-collapsed-width: 68px;
+}
+
+/* 1. Override Sidebar Width & Transform when collapsed */
+/* Note: We use !important to override inline styles or styles.css efficiently */
+.app-container.sidebar-collapsed .sidebar {
+  transform: none !important; /* Stop it from sliding off-screen */
+  width: var(--sidebar-collapsed-width) !important;
+  border-right: 1px solid var(--border-color);
+}
+
+/* 2. Hide Normal Content */
+.app-container.sidebar-collapsed .sidebar .sidebar-header,
+.app-container.sidebar-collapsed .sidebar .sidebar-search-wrapper,
+.app-container.sidebar-collapsed .sidebar .sidebar-content {
+  display: none !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 3. Show Mini Content */
+/* Default hidden */
+.sidebar-mini-content {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 20px;
+  width: 100%;
+  height: 100%;
+  gap: 16px;
+}
+
+/* Visible when collapsed */
+.app-container.sidebar-collapsed .sidebar .sidebar-mini-content {
+  display: flex !important;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 4. Mini Items Styling (Framed) */
+.mini-sidebar-item {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.25, 0.1, 0.25, 1);
+  border: 1px solid transparent; /* Prepare for border */
+  background: transparent;
+  position: relative;
+}
+
+.mini-sidebar-item:hover {
+  background: var(--apple-fill-secondary);
+  color: var(--text-primary);
+  transform: scale(1.05);
+}
+
+.mini-sidebar-item:active {
+  transform: scale(0.95);
+  background: var(--apple-fill-tertiary);
+}
+
+.mini-sidebar-item svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+
+/* Special styling for Logo Item to match "Framed" design more closely if needed */
+.mini-sidebar-logo {
+  margin-bottom: 24px;
+  /* Brand color hint */
+  color: var(--apple-blue);
+  background: rgba(0, 122, 255, 0.08);
+  border: 1px solid rgba(0, 122, 255, 0.1);
+}
+
+.mini-sidebar-logo:hover {
+  background: rgba(0, 122, 255, 0.15);
+  border-color: rgba(0, 122, 255, 0.2);
+}
+
+/* 5. Adjust Sidebar Toggle Button Position */
+.sidebar-toggle.collapsed-state {
+  left: var(--sidebar-collapsed-width) !important;
+  border-left: 1px solid var(--glass-border);
+  /* Optional: Adjust border radius if it looks weird attached to a visible sidebar */
+  border-radius: 0 var(--apple-radius-md) var(--apple-radius-md) 0; 
+}
+
+/* 6. Adjust Main Content Layout */
+/* We target .main-content to respect the new narrower sidebar */
+.app-container.sidebar-collapsed .main-content {
+  /* Assuming the original margin/padding was handled by flex or margin-left */
+  /* If it was flex, it might just adapt. If it was margin-left, we overwrite properly. */
+  margin-left: var(--sidebar-collapsed-width) !important;
+  /* If absolute positioning was used for main content (unlikely but possible), this ensures it fits */
+  width: calc(100% - var(--sidebar-collapsed-width)) !important;
 }

@@ -2180,14 +2180,18 @@ body.dark-mode .dock-separator {
 /* ==================== Reimplemented Dock + Sidebar (Final Override) ==================== */
 
 /* Dock reimplementation: equal spacing + iOS liquid-glass feel */
+/* Dock reimplementation: Liquid Glass (Corrected) - Visible Depth & Global Frosted Effect */
 .dock {
   --dock-icon-size: 54px;
   --dock-gap: 8px;
   --dock-pad-y: 10px;
   --dock-pad-x: 14px;
+  --dock-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  
+  /* Restore variable padding for dynamic expansion */
   --dock-extra-left: 0px;
   --dock-extra-right: 0px;
-  --dock-ease: cubic-bezier(0.175, 0.885, 0.32, 1.275); /* Formula G: spring physics */
+  
   position: relative;
   gap: var(--dock-gap);
   padding:
@@ -2195,44 +2199,40 @@ body.dark-mode .dock-separator {
     calc(var(--dock-pad-x) + var(--dock-extra-right))
     var(--dock-pad-y)
     calc(var(--dock-pad-x) + var(--dock-extra-left));
-  border-radius: 28px;
-  border: 1px solid rgba(255, 255, 255, 0.62);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.2) 100%);
-  backdrop-filter: blur(30px) saturate(185%) brightness(1.04);
-  -webkit-backdrop-filter: blur(30px) saturate(185%) brightness(1.04);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.18),
-    0 16px 36px rgba(8, 16, 36, 0.26),
-    0 6px 18px rgba(8, 16, 36, 0.2);
-  transition: padding 220ms var(--dock-ease), box-shadow 220ms ease;
+  border-radius: 24px;
+  
+  /* Glass Body - Translucent & Blur */
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  
+  /* Glass Edge/Depth */
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  
+  /* Shadow for lift */
+  box-shadow: 
+    0 12px 32px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  
+  transition: padding 200ms ease, box-shadow 200ms ease;
   isolation: isolate;
+  z-index: 100;
 }
 
+/* Internal Sheen */
 .dock::before {
   content: "";
   position: absolute;
-  top: 3px;
-  left: 14px;
-  right: 14px;
-  height: 38%;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.08) 100%);
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 100%);
   pointer-events: none;
   z-index: 0;
 }
 
 .dock::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: rgba(255, 255, 255, 0.08);
-  filter: url(#liquid_glass_filter);
-  opacity: 0.24;
-  pointer-events: none;
-  z-index: 0;
+  display: none;
 }
 
 .dock > * {
@@ -2247,142 +2247,117 @@ body.dark-mode .dock-separator {
   width: var(--dock-icon-size);
   flex: 0 0 var(--dock-icon-size);
   transform: translate3d(var(--dock-shift), 0, 0);
-  transition: transform 220ms var(--dock-ease);
+  /* Use linear or very fast ease for JS-driven motion to prevent lag/fighting */
+  transition: transform 100ms linear; 
   will-change: transform;
 }
 
 .dock-icon {
   width: var(--dock-icon-size);
   height: var(--dock-icon-size);
-  border-radius: 17px;
-  border: 1px solid rgba(0, 0, 0, 0.07);
+  border-radius: 16px;
+  
+  /* Icon Base - Restoring Colors */
+  background: #f0f0f5; 
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  
   transform-origin: 50% 100%;
   transform: translateY(calc(var(--dock-lift) * -1)) scale(var(--dock-scale));
-  background: #ffddc2;
-  box-shadow:
-    0 2px 8px rgba(0, 0, 0, 0.10),
-    0 1px 3px rgba(0, 0, 0, 0.08);
-  transition:
-    background-color 350ms cubic-bezier(0.175, 0.885, 0.32, 1.275),
-    transform 220ms var(--dock-ease),
-    box-shadow 220ms ease,
-    filter 220ms ease;
+  
+  box-shadow: 
+    0 4px 6px rgba(0, 0, 0, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    
+  /* Separate transitions: shadow/color slow, transform fast/linear for JS */
+  transition: 
+    background-color 200ms ease,
+    box-shadow 200ms ease,
+    filter 200ms ease,
+    transform 100ms linear;
   will-change: transform;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.dock-icon::before {
-  display: none;
-}
-
-/* Hover — flat lift */
+/* Hover Effect - Lift (Handled by JS mostly, but keep subtle CSS for fallback) */
 .dock-icon:hover {
-  filter: brightness(0.95) saturate(1.1);
-  box-shadow:
-    0 0 0 2px rgba(80, 45, 20, 0.18),
-    0 4px 14px rgba(0, 0, 0, 0.13),
-    0 1px 4px rgba(0, 0, 0, 0.09);
-}
-
-/* Reflection removed by redesign */
-.dock-icon::after {
-  display: none;
+  background: #fff;
+  /* Transform handled by JS magnification usually, minimize CSS interference */
+  box-shadow: 
+    0 8px 15px rgba(0, 0, 0, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .dock-icon svg {
-  width: 24px;
-  height: 24px;
-  stroke: rgba(80, 45, 20, 0.75);
+  width: 26px;
+  height: 26px;
+  stroke: #555;
   fill: none;
-  stroke-width: 2.1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke-width: 2;
+  filter: drop-shadow(0 1px 1px rgba(255,255,255,0.5));
 }
 
-/* Theme Toggle — switches between off-white and terra cotta */
+/* Theme Icon Special Styling */
 .dock-icon--theme {
-  background: #eeece2;
+  background: linear-gradient(135deg, #FF9A9E 0%, #FECFEF 99%, #FECFEF 100%);
+  border-color: rgba(255,255,255,0.6);
 }
 .dock-item.active .dock-icon--theme {
-  background: #da7756;
+  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
 }
-.dock-item.active .dock-icon--theme svg {
-  stroke: rgba(255, 255, 255, 0.92);
-}
-
-/* ===== Theme Toggle Spring Pop ===== */
-@keyframes theme-toggle-pop {
-  0%   { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(1); }
-  35%  { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(1.13); }
-  60%  { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(0.96); }
-  80%  { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(1.04); }
-  100% { transform: translateY(calc(var(--dock-lift, 0px) * -1)) scale(1); }
-}
-.dock-icon--theme.theme-popping {
-  animation: theme-toggle-pop 420ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+.dock-icon--theme svg {
+  stroke: #fff;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.2));
 }
 
-/* Dock group container for categorized icon groups */
 .dock-group {
   display: flex;
   align-items: flex-end;
   gap: var(--dock-gap, 8px);
 }
 
-/* Formula C: Eco-Dark Mode — pure dark base, vibrant OKLCH accents */
+/* Dark Mode Overrides */
 body.dark-mode .dock {
-  border-color: oklch(0.65 0.08 220 / 0.38);
-  background: linear-gradient(160deg,
-    oklch(0.18 0.04 240 / 0.72) 0%,
-    oklch(0.12 0.03 245 / 0.56) 100%);
-  box-shadow:
-    inset 0 1px 0 oklch(0.85 0.06 220 / 0.34),
-    inset 0 -1px 0 oklch(0.55 0.08 220 / 0.18),
-    0 20px 48px oklch(0.05 0.02 240 / 0.72),
-    0 8px 24px oklch(0.05 0.02 240 / 0.52);
+  background: rgba(30, 30, 35, 0.6); /* Visible dark glass */
+  border-color: rgba(255, 255, 255, 0.15);
+  border-top-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 
+    0 15px 40px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 body.dark-mode .dock::before {
-  background: linear-gradient(180deg,
-    oklch(0.85 0.06 220 / 0.34) 0%,
-    oklch(0.85 0.06 220 / 0.04) 100%);
-}
-
-body.dark-mode .dock::after {
-  background: oklch(0.60 0.10 220 / 0.10);
-  opacity: 0.38;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0) 100%);
 }
 
 body.dark-mode .dock-icon {
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow:
-    0 2px 10px rgba(0, 0, 0, 0.35),
-    0 1px 4px rgba(0, 0, 0, 0.25);
-}
-
-/* Dark mode: slightly muted icon backgrounds */
-body.dark-mode .dock-icon--theme {
-  background: #d4d0c6;
-}
-body.dark-mode .dock-item.active .dock-icon--theme {
-  background: #c96645;
-}
-
-body.dark-mode .dock-separator {
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    oklch(0.65 0.08 220 / 0.48) 28%,
-    oklch(0.65 0.08 220 / 0.48) 72%,
-    transparent
-  );
+  background: rgba(60, 60, 70, 0.7);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 8px rgba(0,0,0,0.3);
 }
 
 body.dark-mode .dock-icon:hover {
-  filter: brightness(0.92) saturate(1.08);
-  box-shadow:
-    0 0 0 2px rgba(255, 255, 255, 0.22),
-    0 4px 14px rgba(0, 0, 0, 0.40),
-    0 1px 4px rgba(0, 0, 0, 0.28);
+  background: rgba(80, 80, 90, 0.9);
+  box-shadow: 0 8px 16px rgba(0,0,0,0.5);
+}
+
+body.dark-mode .dock-icon svg {
+  stroke: #ddd;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5));
+}
+
+body.dark-mode .dock-icon--theme {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+}
+body.dark-mode .dock-item.active .dock-icon--theme {
+  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+}
+
+body.dark-mode .dock-separator {
+  background: rgba(255, 255, 255, 0.15);
+  width: 1px;
+  margin: 0 4px;
 }
 
 /* ===== Dock Popups (DXF Layer & E2K Structure) ===== */
