@@ -242,19 +242,44 @@ h6 {
   left: 0;
   top: 0;
   z-index: var(--z-fixed);
-  transition: transform var(--apple-spring);
+  transition: transform var(--apple-spring), width var(--apple-spring), background-color 0.2s;
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.04);
-  will-change: transform;
+  will-change: width, transform;
 }
 .app-container.sidebar-collapsed .sidebar {
-  transform: translateX(calc(-1 * var(--sidebar-width)));
+  width: 60px;
+  transform: none;
 }
 /* Removed .sidebar.collapsed - was causing two-layer animation bug */
 .app-container.sidebar-collapsed .sidebar .sidebar-content,
-.app-container.sidebar-collapsed .sidebar .sidebar-header {
+.app-container.sidebar-collapsed .sidebar .sidebar-header,
+.app-container.sidebar-collapsed .sidebar .sidebar-search-wrapper {
   opacity: 0;
   pointer-events: none;
   transition: opacity 200ms ease;
+  width: var(--sidebar-width); /* Maintain width to avoid squashing during fade */
+}
+
+.sidebar-mini-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 60px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: 16px;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  z-index: 10;
+}
+
+.app-container.sidebar-collapsed .sidebar .sidebar-mini-content {
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 0.1s;
 }
 /* Sidebar Toggle (Frosted Capsule) */
 .sidebar-toggle {
@@ -1652,7 +1677,7 @@ h6 {
   font-size: 12px;
   text-align: center;
   background: rgba(255,255,255,0.8);
-  color: #333;
+  color: #000;
   flex-shrink: 0;
   outline: none;
   transition: border-color 0.2s;
@@ -1668,21 +1693,24 @@ h6 {
 .layer-wall-thickness-inline::-webkit-outer-spin-button,
 .layer-wall-thickness-inline::-webkit-inner-spin-button {
   -webkit-appearance: none;
+  appearance: none;
   margin: 0;
 }
 .layer-wall-thickness-inline[type=number] {
   -moz-appearance: textfield;
+  appearance: textfield;
 }
 body.dark-mode .layer-wall-thickness-inline {
-  background: rgba(255,255,255,0.08);
-  border-color: rgba(255,255,255,0.15);
-  color: #ddd;
+  background: rgba(255,255,255,0.8);
+  border-color: #ddd;
+  color: #000;
 }
 body.dark-mode .layer-wall-thickness-inline:focus {
-  border-color: #c8a050;
+  border-color: #f5a623;
 }
 body.dark-mode .layer-wall-thickness-inline::placeholder {
-  color: #666;
+  color: #aaa;
+  font-weight: normal;
 }
 /* ==================== Hidden Element ==================== */
 #fileInput {

@@ -1021,6 +1021,39 @@ body.dark-mode .sidebar .sidebar-logo-text {
   font-weight: 600;
 }
 
+/* Sidebar Close Button (Internal) */
+.sidebar-close-btn {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--terra-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.sidebar-close-btn:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--terra-text);
+}
+
+body.dark-mode .sidebar-close-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--terra-text);
+}
+
+.sidebar-close-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
 body .sidebar-search-wrapper,
 body.dark-mode .sidebar-search-wrapper {
   border-bottom: 1px solid var(--terra-border);
@@ -1495,111 +1528,161 @@ body.dark-mode .sidebar-new-project-cancel:hover {
 
 /* ==================== Mini Sidebar (Collapsed State) ==================== */
 
+/* ==================== Mini Sidebar (Collapsed State) ==================== */
+
 :root {
-  --sidebar-collapsed-width: 68px;
+  --sidebar-collapsed-width: 52px;
 }
 
 /* 1. Override Sidebar Width & Transform when collapsed */
-/* Note: We use !important to override inline styles or styles.css efficiently */
+/* Ensure transition is respected by matching the specificity or allowing the base rule to animate */
 .app-container.sidebar-collapsed .sidebar {
-  transform: none !important; /* Stop it from sliding off-screen */
+  transform: none !important;
   width: var(--sidebar-collapsed-width) !important;
   border-right: 1px solid var(--border-color);
 }
 
-/* 2. Hide Normal Content */
+/* 2. Hide Normal Content with Fade */
 .app-container.sidebar-collapsed .sidebar .sidebar-header,
 .app-container.sidebar-collapsed .sidebar .sidebar-search-wrapper,
 .app-container.sidebar-collapsed .sidebar .sidebar-content {
-  display: none !important;
   opacity: 0;
   pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+  position: absolute; /* Take out of flow to prevent layout interference when collapsed */
+  width: var(--sidebar-width);
 }
 
-/* 3. Show Mini Content */
-/* Default hidden */
+.sidebar .sidebar-header,
+.sidebar .sidebar-search-wrapper,
+.sidebar .sidebar-content {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.3s ease 0.2s, visibility 0.3s ease 0.2s; /* Delay fade in */
+}
+
+/* 3. Show Mini Content with Fade */
 .sidebar-mini-content {
-  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
   flex-direction: column;
   align-items: center;
   padding-top: 20px;
-  width: 100%;
-  height: 100%;
   gap: 16px;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+  z-index: 10;
 }
 
-/* Visible when collapsed */
 .app-container.sidebar-collapsed .sidebar .sidebar-mini-content {
-  display: flex !important;
-  animation: fadeIn 0.3s ease;
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+  transition: opacity 0.4s ease 0.2s, visibility 0.4s ease 0.2s; /* Delay fade in */
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* 4. Mini Items Styling (Framed) */
+/* 4. Mini Items Styling (Refined Size) */
 .mini-sidebar-item {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px; /* Match sidebar-close-btn radius */
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.25, 0.1, 0.25, 1);
-  border: 1px solid transparent; /* Prepare for border */
+  border: 1px solid transparent; 
   background: transparent;
   position: relative;
 }
 
 .mini-sidebar-item:hover {
-  background: var(--apple-fill-secondary);
+  background: rgba(0, 0, 0, 0.05); /* Match close btn hover */
   color: var(--text-primary);
-  transform: scale(1.05);
+}
+
+body.dark-mode .mini-sidebar-item:hover {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .mini-sidebar-item:active {
   transform: scale(0.95);
-  background: var(--apple-fill-tertiary);
+  background: rgba(0, 0, 0, 0.1);
 }
 
 .mini-sidebar-item svg {
-  width: 20px;
-  height: 20px;
+  width: 18px; /* Match close btn icon size */
+  height: 18px;
   stroke-width: 2;
 }
 
-/* Special styling for Logo Item to match "Framed" design more closely if needed */
+/* Logo Item - Remove Blue Styling */
 .mini-sidebar-logo {
   margin-bottom: 24px;
-  /* Brand color hint */
-  color: var(--apple-blue);
-  background: rgba(0, 122, 255, 0.08);
-  border: 1px solid rgba(0, 122, 255, 0.1);
+  /* Reset special coloring to match standard items */
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
 }
 
 .mini-sidebar-logo:hover {
-  background: rgba(0, 122, 255, 0.15);
-  border-color: rgba(0, 122, 255, 0.2);
+  background: rgba(0, 0, 0, 0.05);
+  border-color: transparent;
+  color: var(--text-primary);
 }
 
-/* 5. Adjust Sidebar Toggle Button Position */
-.sidebar-toggle.collapsed-state {
-  left: var(--sidebar-collapsed-width) !important;
-  border-left: 1px solid var(--glass-border);
-  /* Optional: Adjust border radius if it looks weird attached to a visible sidebar */
-  border-radius: 0 var(--apple-radius-md) var(--apple-radius-md) 0; 
+body.dark-mode .mini-sidebar-logo:hover {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 /* 6. Adjust Main Content Layout */
-/* We target .main-content to respect the new narrower sidebar */
 .app-container.sidebar-collapsed .main-content {
-  /* Assuming the original margin/padding was handled by flex or margin-left */
-  /* If it was flex, it might just adapt. If it was margin-left, we overwrite properly. */
   margin-left: var(--sidebar-collapsed-width) !important;
-  /* If absolute positioning was used for main content (unlikely but possible), this ensures it fits */
   width: calc(100% - var(--sidebar-collapsed-width)) !important;
+  transition: margin-left 0.6s cubic-bezier(0.16, 1, 0.3, 1), width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* Ensure Main Content Animates */
+.main-content {
+  transition: margin-left 0.6s cubic-bezier(0.16, 1, 0.3, 1), width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ==================== Mini Sidebar Styling (Ensured) ==================== */
+.mini-sidebar-item {
+  width: 40px;
+  height: 40px;
+  margin: 0 auto 16px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mini-sidebar-item:hover {
+  background: var(--apple-fill-secondary);
+  color: var(--text-primary);
+}
+
+.mini-sidebar-logo {
+  background: transparent;
+  color: var(--text-secondary);
+  box-shadow: none;
+}
+
+.mini-sidebar-logo:hover {
+  background: var(--apple-fill-secondary);
+  color: var(--text-primary);
+  box-shadow: none;
+}
+

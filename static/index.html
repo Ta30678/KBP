@@ -179,11 +179,7 @@
   <!-- 主容器 -->
   <div class="app-container">
     <!-- 側邊欄收合按鈕 - 獨立於側邊欄，始終可見 -->
-    <button class="sidebar-toggle" id="sidebarToggle" title="展開/收合側邊欄">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <polyline points="15 18 9 12 15 6"></polyline>
-      </svg>
-    </button>
+    <!-- 側邊欄收合按鈕 - 已移除，改為側邊欄內部控制 -->
 
     <!-- 左側側邊欄 -->
     <aside class="sidebar" id="sidebar">
@@ -200,7 +196,15 @@
           </div>
           <span class="sidebar-logo-text">質量計算</span>
         </div>
-        </div>
+        
+        <!-- 新增: 側邊欄關閉按鈕 -->
+        <button class="sidebar-close-btn" id="sidebarCloseBtn" title="收合側邊欄">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="15" y1="3" x2="15" y2="21"></line>
+          </svg>
+        </button>
+      </div>
 
       <!-- Sidebar Search Bar -->
       <div class="sidebar-search-wrapper">
@@ -312,26 +316,27 @@
       <!-- Mini Sidebar Content (Visible when collapsed) -->
       <div class="sidebar-mini-content">
         <!-- 1. Top: Logo Icon (Framed) -->
-        <div class="mini-sidebar-item mini-sidebar-logo" title="Expand">
+        <div class="mini-sidebar-item mini-sidebar-logo" id="sidebarExpandBtn" title="Expand">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
             <line x1="9" y1="3" x2="9" y2="21"></line>
           </svg>
         </div>
         
-        <!-- 2. Middle: New Icon (Layout/Grid - Framed) -->
-        <div class="mini-sidebar-item" title="Layout">
+        <!-- 2. Middle: Search Icon (Search Project/Record) -->
+        <div class="mini-sidebar-item" title="Search">
            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-             <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-             <line x1="3" y1="9" x2="21" y2="9"></line>
-             <line x1="9" y1="21" x2="9" y2="9"></line>
+             <circle cx="11" cy="11" r="8"></circle>
+             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
            </svg>
         </div>
 
-        <!-- 3. Bottom: Project Icon (Framed) -->
+        <!-- 3. Bottom: Project Icon (Stack - Matches sidebar project items) -->
         <div class="mini-sidebar-item" title="Projects">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            <line x1="7" y1="5" x2="17" y2="5"></line>
+            <line x1="7" y1="8" x2="17" y2="8"></line>
+            <rect x="4.5" y="9.5" width="15" height="10" rx="2"></rect>
           </svg>
         </div>
       </div>
@@ -717,8 +722,12 @@
             </button>
           </div>
         </div>
-        <div style="margin-bottom: 10px">
-          <input type="text" class="form-input" id="modalSearchInput" placeholder="🔍 搜尋圖層名稱..." style="width: 100%"
+        <div style="margin-bottom: 10px; position: relative; display: flex; align-items: center;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position: absolute; left: 12px; width: 16px; height: 16px; color: #64748b; pointer-events: none;">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" class="form-input" id="modalSearchInput" placeholder="搜尋圖層名稱..." style="width: 100%; padding-left: 36px;"
             oninput="filterLayerList()" />
         </div>
         <div style="display: flex; align-items: center; padding: 6px 12px; font-size: 12px; color: #999; border: 1px solid #eee; border-bottom: none; border-radius: 4px 4px 0 0; background: #f9f9f7;">
@@ -6982,6 +6991,62 @@
     }
 
     function handleKeyDown(e) {
+      // 處理所有視窗的快捷鍵：esc退出視窗、enter確認、tab換行/格
+      const activeModals = Array.from(document.querySelectorAll(".modal-overlay.show, .dock-popup.show, .project-detail-overlay.show"));
+      
+      if (activeModals.length > 0) {
+        const activeModal = activeModals[activeModals.length - 1]; // 最上層的視窗
+
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          const closeBtn = activeModal.querySelector(".modal-close, .dock-popup-close, .project-close-btn");
+          if (closeBtn) closeBtn.click();
+          else activeModal.classList.remove("show");
+          return;
+        }
+
+        if (e.key === "Enter") {
+          if (document.activeElement.tagName === "BUTTON" || document.activeElement.tagName === "TEXTAREA") return;
+          e.preventDefault();
+          e.stopPropagation();
+          // 尋找主要的確認按鈕
+          const primaryBtn = activeModal.querySelector(".modal-footer .btn-primary, .btn-primary, button[onclick*='confirm'], button[onclick*='save']");
+          if (primaryBtn) primaryBtn.click();
+          return;
+        }
+        
+        if (e.key === "Tab") {
+          const focusableElements = activeModal.querySelectorAll('a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])');
+          const focusableArray = Array.from(focusableElements).filter(el => el.offsetWidth > 0 || el.offsetHeight > 0);
+          if (focusableArray.length > 0) {
+            const firstElement = focusableArray[0];
+            const lastElement = focusableArray[focusableArray.length - 1];
+            if (e.shiftKey) { // Shift + Tab
+              if (document.activeElement === firstElement || !activeModal.contains(document.activeElement)) {
+                e.preventDefault();
+                lastElement.focus();
+              }
+            } else { // Tab
+              if (document.activeElement === lastElement || !activeModal.contains(document.activeElement)) {
+                e.preventDefault();
+                firstElement.focus();
+              }
+            }
+          }
+          // 在視窗內攔截 Tab，防止焦點跳出
+          if (activeModal.contains(document.activeElement)) {
+            return;
+          }
+        }
+      }
+
+      // 如果當前焦點在輸入框，且不是 Escape，則不觸發畫布快捷鍵 (允許正常打字)
+      const isTyping = document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA" || document.activeElement.isContentEditable);
+      if (isTyping && e.key !== "Escape" && !(e.ctrlKey || e.metaKey)) {
+        return; 
+      }
+
       const isModifierPressed = e.ctrlKey || e.metaKey;
       if (isModifierPressed && (e.key === "z" || e.key === "Z")) {
         e.preventDefault();
@@ -9842,43 +9907,56 @@
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       // ==================== Sidebar Toggle Logic ====================
-      const toggleBtn = document.getElementById('sidebarToggle');
+      // ==================== Sidebar Toggle Logic ====================
+      const closeBtn = document.getElementById('sidebarCloseBtn');
+      const expandBtn = document.getElementById('sidebarExpandBtn');
       const sidebar = document.getElementById('sidebar');
       const appContainer = document.querySelector('.app-container');
 
-      if (toggleBtn && sidebar && appContainer) {
-        // Clone to remove old listeners
-        const newBtn = toggleBtn.cloneNode(true);
-        toggleBtn.parentNode.replaceChild(newBtn, toggleBtn);
+      function toggleSidebar(collapsed) {
+        if (!sidebar || !appContainer) return;
+        
+        if (collapsed) {
+          sidebar.classList.add('collapsed');
+          appContainer.classList.add('sidebar-collapsed');
+        } else {
+          sidebar.classList.remove('collapsed');
+          appContainer.classList.remove('sidebar-collapsed');
+        }
 
-        newBtn.addEventListener('click', (e) => {
+        // Trigger Resize for Canvas
+        setTimeout(() => {
+          const canvasWrapper = document.getElementById('canvasContainer');
+          const canvas = document.getElementById('mainCanvas');
+
+          if (canvas && canvasWrapper) {
+            canvas.width = canvasWrapper.clientWidth;
+            canvas.height = canvasWrapper.clientHeight;
+
+            // Force re-render
+            if (typeof render === 'function') {
+              state.needsRender = true;
+              render();
+            } else if (typeof draw === 'function') {
+              draw();
+            }
+          }
+        }, 350);
+      }
+
+      if (closeBtn) {
+        closeBtn.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
+          toggleSidebar(true); // Close
+        });
+      }
 
-          // Toggle classes
-          sidebar.classList.toggle('collapsed');
-          newBtn.classList.toggle('collapsed-state');
-          appContainer.classList.toggle('sidebar-collapsed');
-
-          // Trigger Resize for Canvas
-          // Wait for transition (300ms defined in CSS)
-          setTimeout(() => {
-            const canvasWrapper = document.getElementById('canvasContainer');
-            const canvas = document.getElementById('mainCanvas');
-
-            if (canvas && canvasWrapper) {
-              canvas.width = canvasWrapper.clientWidth;
-              canvas.height = canvasWrapper.clientHeight;
-
-              // Force re-render if backend/state available
-              if (typeof render === 'function') {
-                state.needsRender = true;
-                render();
-              } else if (typeof draw === 'function') {
-                draw();
-              }
-            }
-          }, 350);
+      if (expandBtn) {
+        expandBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleSidebar(false); // Open
         });
       }
 
