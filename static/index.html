@@ -123,6 +123,160 @@
     #e2kFileInput {
       display: none;
     }
+
+    /* ===== Liquid Glass Project Name Modal ===== */
+    /* Overlay: 永遠 flex，用 visibility+opacity transition 控制顯隱 */
+    .lg-modal-overlay {
+      display: flex;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0);
+      /* 稿幕不做 blur，只用半透明陰印，避免 GPU 负擔 */
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: background 0.20s ease, opacity 0.20s ease, visibility 0s 0.20s;
+    }
+    .lg-modal-overlay.is-open {
+      visibility: visible;
+      opacity: 1 !important;
+      pointer-events: auto;
+      background: rgba(0, 0, 0, 0.18);
+      transition: background 0.20s ease, opacity 0.20s ease, visibility 0s 0s;
+    }
+    /* Modal box: 動畫層 — 不含 backdrop-filter */
+    .lg-modal {
+      position: relative;
+      overflow: hidden;
+      width: 340px;
+      max-width: calc(100vw - 48px);
+      padding: 28px 26px 22px;
+      border-radius: 22px;
+      font-family: '微軟正黑體', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+      /* 絕對不在此層放 backdrop-filter！放到 .lg-modal-glass 静態子層 */
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 32px 0 rgba(100, 130, 200, 0.22),
+                  inset 0 1px 0 rgba(255,255,255,0.95),
+                  inset 0 -1px 0 rgba(180,200,230,0.20);
+      /* CSS containment: 限影畫格範圍，讓瀏覽器對此區塊小圖酒儋 */
+      contain: layout paint;
+      /* GPU 層：動畫層8層（與 glass 層分離） */
+      will-change: transform, opacity;
+      /* 預設隱藏狀態 */
+      opacity: 0;
+      transform: translate3d(0, 10px, 0) scale(0.97);
+      transition: opacity 0.20s ease, transform 0.20s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    /* 静態 glass 層：不參與動畫，专責處理 backdrop-filter --該層不動，blur 可被 GPU 快取 */
+    .lg-modal-glass {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      /* 這層永遠不動，讓瀏覽器在另一個圈層管理 blur */
+      will-change: auto;
+    }
+    body:not(.dark-mode) .lg-modal-glass {
+      background: rgba(255, 255, 255, 0.85);
+    }
+    /* 開啟時：進入正常狀態 */
+    .lg-modal-overlay.is-open .lg-modal {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    .lg-modal-title {
+      margin: 0 0 16px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      font-family: '微軟正黑體', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+      color: rgba(30, 45, 80, 0.88);
+      text-shadow: 0 1px 0 rgba(255,255,255,0.6);
+    }
+    .lg-modal-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(160, 185, 220, 0.55);
+      background: rgba(255, 255, 255, 0.60);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: rgba(25, 40, 70, 0.90);
+      font-size: 14px;
+      font-family: '微軟正黑體', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      box-shadow: inset 0 1px 3px rgba(100,130,200,0.10);
+    }
+    .lg-modal-input::placeholder { color: rgba(100, 130, 180, 0.55); }
+    .lg-modal-input:focus {
+      border-color: rgba(100, 150, 220, 0.70);
+      box-shadow: inset 0 1px 3px rgba(100,130,200,0.10), 0 0 0 3px rgba(130,170,230,0.18);
+    }
+    .lg-modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .lg-btn {
+      padding: 8px 22px;
+      border-radius: 50px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: '微軟正黑體', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.15s cubic-bezier(0.175,0.885,0.32,1.275),
+                  box-shadow 0.15s ease,
+                  background 0.15s ease;
+    }
+    .lg-btn:active { transform: scale(0.94); }
+    /* 取消 — 淡灰白玻璃，對應統計畫面的次要按鈕 */
+    .lg-btn-cancel {
+      background: rgba(220, 228, 240, 0.70);
+      color: rgba(50, 70, 110, 0.85);
+      border: 1px solid rgba(180, 200, 230, 0.60);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.80);
+    }
+    .lg-btn-cancel:hover {
+      background: rgba(210, 220, 238, 0.90);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.90), 0 2px 6px rgba(100,130,200,0.15);
+    }
+    /* 確定 — 使用與「統計視窗」完全相同的 btn-primary 配色 */
+    .lg-btn-confirm {
+      background: rgba(0, 122, 255, 0.18);
+      color: #007AFF;
+      border: 0.5px solid rgba(0, 122, 255, 0.20);
+      box-shadow:
+        0 1px 3px rgba(0, 0, 0, 0.04),
+        0 0.5px 1px rgba(0, 0, 0, 0.03),
+        inset 0 1px 2px rgba(255, 255, 255, 0.70),
+        inset 0 -1px 2px rgba(0, 0, 0, 0.03);
+    }
+    .lg-btn-confirm:hover {
+      background: rgba(0, 122, 255, 0.26);
+      box-shadow:
+        0 2px 6px rgba(0, 0, 0, 0.06),
+        0 1px 2px rgba(0, 0, 0, 0.04),
+        inset 0 1px 2px rgba(255, 255, 255, 0.80),
+        inset 0 -1px 2px rgba(0, 0, 0, 0.03);
+      transform: translateY(-1px);
+    }
+    .lg-btn-confirm:active {
+      background: rgba(0, 122, 255, 0.32);
+      transform: scale(0.96);
+      box-shadow:
+        inset 0 1px 3px rgba(0, 0, 0, 0.08),
+        inset 0 2px 6px rgba(0, 122, 255, 0.12);
+    }
   </style>
 </head>
 
@@ -793,6 +947,23 @@
             儲存統計
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新增專案名稱 Liquid Glass 對話框 -->
+  <div class="modal-overlay lg-modal-overlay" id="projectNameModal" onclick="handleProjectNameOverlayClick(event)">
+    <div class="lg-modal" id="projectNameModalBox">
+      <!-- 静態 glass 層：不參與動畫，藏免 blur 每幀重算 -->
+      <div class="lg-modal-glass"></div>
+      <div class="lg-modal-noise"></div>
+      <p class="lg-modal-title">新增專案</p>
+      <input id="projectNameInput" class="lg-modal-input" type="text"
+             placeholder="請輸入專案名稱..." maxlength="60"
+             onkeydown="handleProjectNameKeydown(event)" autocomplete="off" />
+      <div class="lg-modal-actions">
+        <button class="lg-btn lg-btn-cancel" onclick="closeProjectNameModal()">取消</button>
+        <button class="lg-btn lg-btn-confirm" onclick="confirmProjectNameModal()">確定</button>
       </div>
     </div>
   </div>
@@ -1537,13 +1708,6 @@
     }
 
     // ==================== 專案管理功能 (Project Management) ====================
-
-    /**
-     * 開啟建立專案 (保留向後相容，統計視窗仍會呼叫)
-     */
-    function openProjectNameModal() {
-      toggleInlineProjectCreation();
-    }
 
     function toggleInlineProjectCreation() {
       const row = document.getElementById("sidebarNewProjectRow");
@@ -8741,16 +8905,61 @@
       select.innerHTML = optionsHtml;
     }
 
-    function createProjectFromStatsModal() {
-      const name = prompt("請輸入專案名稱：");
-      if (!name || !name.trim()) return;
-      handleCreateProject(name.trim());
-      populateStatsProjectSelect();
-      const select = document.getElementById("statsProjectSelect");
-      if (select && state.projects.length > 0) {
-        const newest = state.projects[state.projects.length - 1];
-        select.value = newest.id;
+    // Liquid Glass modal for project name input
+    let _projectNameCallback = null;
+
+    function openProjectNameModal(callback) {
+      _projectNameCallback = callback || null;
+      const overlay = document.getElementById("projectNameModal");
+      const input   = document.getElementById("projectNameInput");
+      if (!overlay) return;
+      input.value = "";
+      overlay.classList.add("is-open");
+      // 單 rAF：等瀏覽器完成 layout 後才 focus，不影響動畫
+      requestAnimationFrame(() => input.focus());
+    }
+
+    function closeProjectNameModal() {
+      const overlay = document.getElementById("projectNameModal");
+      if (overlay) overlay.classList.remove("is-open");
+      // visibility transition delay 0.22s 後 overlay 自動隱藏
+      _projectNameCallback = null;
+    }
+
+    function confirmProjectNameModal() {
+      const input = document.getElementById("projectNameInput");
+      const name = input ? input.value.trim() : "";
+      if (!name) {
+        input && (input.style.borderColor = "rgba(255,80,80,0.8)");
+        setTimeout(() => { if (input) input.style.borderColor = ""; }, 800);
+        return;
       }
+      const cb = _projectNameCallback;
+      closeProjectNameModal();
+      if (cb) cb(name);
+    }
+
+    function handleProjectNameKeydown(event) {
+      if (event.key === "Enter")  confirmProjectNameModal();
+      if (event.key === "Escape") closeProjectNameModal();
+    }
+
+    function handleProjectNameOverlayClick(event) {
+      if (event.target === document.getElementById("projectNameModal")) {
+        closeProjectNameModal();
+      }
+    }
+
+    function createProjectFromStatsModal() {
+      openProjectNameModal(function(name) {
+        handleCreateProject(name);
+        populateStatsProjectSelect();
+        const select = document.getElementById("statsProjectSelect");
+        if (select && state.projects.length > 0) {
+          const newest = state.projects[state.projects.length - 1];
+          select.value = newest.id;
+        }
+      });
     }
 
     function saveStatsResult() {
