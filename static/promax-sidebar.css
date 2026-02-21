@@ -671,6 +671,36 @@
   flex-shrink: 0;
 }
 
+.project-item-wrapper {
+  display: flex;
+  flex-direction: column;
+}
+
+.project-search-results-container {
+  display: flex;
+  flex-direction: column;
+  padding-left: 20px;
+  margin-top: -2px;
+  margin-bottom: 2px;
+}
+
+.project-search-result-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: -2px;
+  margin-right: -2px;
+  color: var(--text-muted);
+  opacity: 0.8;
+}
+
+.project-search-result-arrow svg {
+  width: 16px;
+  height: 16px;
+}
+
 .recent-item-expand-btn {
   width: 24px;
   height: 24px;
@@ -700,6 +730,219 @@
 
 .recent-item.is-expanded .recent-item-expand-btn svg {
   transform: rotate(180deg);
+}
+
+/* ==================== Move Buttons ==================== */
+
+.recent-item-move-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-muted, #9ca3af);
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+  padding: 0;
+}
+
+.recent-item-move-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.recent-item-move-btn:hover {
+  background: rgba(0, 122, 255, 0.12);
+  color: #007AFF;
+}
+
+.project-record-move-btn {
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-muted, #9ca3af);
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+  padding: 0;
+}
+
+.project-record-move-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.project-record-move-btn:hover {
+  background: rgba(0, 122, 255, 0.12);
+  color: #007AFF;
+}
+
+#projectDetailModal .project-record-move-btn {
+  margin-left: 4px;
+  margin-right: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--terra-text-muted, #9ca3af);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 180ms cubic-bezier(0.22, 0.82, 0.24, 1), color 180ms;
+}
+
+#projectDetailModal .project-record-move-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+#projectDetailModal .project-record-move-btn:hover {
+  background: rgba(0, 122, 255, 0.12);
+  color: #007AFF;
+}
+
+/* ==================== Move Record Popup ==================== */
+
+.move-record-popup {
+  position: fixed;
+  z-index: 9999;
+  min-width: 200px;
+  max-width: 260px;
+  background: rgba(255, 251, 243, 0.92);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(189, 93, 58, 0.2);
+  border-radius: 14px;
+  box-shadow:
+    0 8px 32px rgba(66, 46, 24, 0.18),
+    0 2px 8px rgba(66, 46, 24, 0.1),
+    0 0 0 0.5px rgba(255, 255, 255, 0.6) inset;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: movePopupIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes movePopupIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-4px);
+    transform-origin: top center;
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.move-popup-header {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--terra-text-muted, #7d7466);
+  padding: 4px 10px 6px;
+  border-bottom: 1px solid rgba(189, 93, 58, 0.12);
+  margin-bottom: 2px;
+}
+
+.move-popup-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  background: transparent;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--terra-text, #2f2a22);
+  font-family: inherit;
+  text-align: left;
+  transition: background 0.13s ease;
+}
+
+.move-popup-item svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--terra-text-muted, #7d7466);
+}
+
+.move-popup-item:hover {
+  background: rgba(189, 93, 58, 0.1);
+}
+
+.move-popup-item:hover svg {
+  color: var(--terra-accent, #bd5d3a);
+}
+
+.move-popup-item--recent svg {
+  color: #0ea5e9;
+}
+
+.move-popup-item--recent:hover {
+  background: rgba(14, 165, 233, 0.1);
+}
+
+.move-popup-item--recent:hover svg {
+  color: #0284c7;
+}
+
+.move-popup-empty {
+  padding: 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--terra-text-muted, #9ca3af);
+  font-style: italic;
+}
+
+/* Dark mode tweaks for move popup and buttons */
+body.dark-mode .recent-item-move-btn:hover {
+  background: rgba(0, 122, 255, 0.18);
+  color: #60a5fa;
+}
+
+body.dark-mode .project-record-move-btn:hover {
+  background: rgba(0, 122, 255, 0.18);
+  color: #60a5fa;
+}
+
+body.dark-mode .move-record-popup {
+  background: rgba(30, 27, 22, 0.92);
+  border-color: rgba(189, 93, 58, 0.3);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.4),
+    0 2px 8px rgba(0, 0, 0, 0.3),
+    0 0 0 0.5px rgba(255, 255, 255, 0.08) inset;
+}
+
+body.dark-mode .move-popup-header {
+  color: #a09070;
+  border-bottom-color: rgba(189, 93, 58, 0.2);
+}
+
+body.dark-mode .move-popup-item {
+  color: #e2d8c8;
+}
+
+body.dark-mode .move-popup-item:hover {
+  background: rgba(189, 93, 58, 0.15);
 }
 
 /* ==================== Delete Buttons ==================== */

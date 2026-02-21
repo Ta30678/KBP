@@ -1810,19 +1810,32 @@
       const q = state.sidebarSearchQuery;
 
       state.projects.forEach(project => {
-        const count = state.savedStats.filter(s => s.projectId === project.id).length;
+        // Find all records that belong to this project
+        const projectStats = state.savedStats.filter(s => s.projectId === project.id);
+        const count = projectStats.length;
 
-        const item = document.createElement("div");
-        item.className = "project-item";
+        // Determine if project or its records match the search query
+        let projectMatches = !q || project.name.toLowerCase().includes(q);
+        let matchingStats = [];
 
-        // Search filter
-        if (q && !project.name.toLowerCase().includes(q)) {
-          item.classList.add("search-hidden");
+        if (q) {
+          matchingStats = projectStats.filter(s => s.name.toLowerCase().includes(q));
+          if (matchingStats.length > 0) {
+            projectMatches = true; // Show project if it has matching children
+          }
         }
 
-        item.onclick = () => openProjectDetailModal(project.id);
+        // Create project item container
+        const itemContainer = document.createElement("div");
+        itemContainer.className = "project-item-wrapper";
+        if (!projectMatches) {
+          itemContainer.classList.add("search-hidden");
+        }
 
-        // Drag & Drop events
+        // Create main project item
+        const item = document.createElement("div");
+        item.className = "project-item";
+        item.onclick = () => openProjectDetailModal(project.id);
         item.ondragover = handleProjectDragOver;
         item.ondragleave = handleProjectDragLeave;
         item.ondrop = (e) => handleProjectDrop(e, project.id);
@@ -1851,7 +1864,72 @@
             </svg>
           </button>
         `;
-        listContainer.appendChild(item);
+        
+        itemContainer.appendChild(item);
+
+        // Render matching child records under the project if searching
+        if (q && matchingStats.length > 0) {
+          const childrenContainer = document.createElement("div");
+          childrenContainer.className = "project-search-results-container";
+          
+          matchingStats.forEach(stat => {
+            const isExpanded = state.expandedRecentItems.has(stat.id);
+            const detailHtml = buildRecentStatsDetailHtml(stat);
+            const date = new Date(stat.timestamp);
+            const dateStr = `${date.getMonth() + 1}/${date.getDate()}`;
+
+            const statItem = document.createElement("div");
+            statItem.className = "recent-item project-search-result-record" + (isExpanded ? " is-expanded" : "");
+            statItem.dataset.statId = stat.id;
+            statItem.draggable = true;
+            statItem.ondragstart = (e) => handleDragStart(e, stat.id);
+
+            statItem.innerHTML = `
+              <div class="recent-item-main" onclick="toggleRecentItemExpand(event, '${stat.id}')">
+                <div class="project-search-result-arrow">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M7 6 v4 a6 6 0 0 0 6 6 h4" />
+                    <polyline points="14 13 17 16 14 19" />
+                  </svg>
+                </div>
+                <span class="recent-item-name" title="${escapeHtml(stat.name)}">${escapeHtml(stat.name)}</span>
+                <span class="recent-item-date">${dateStr}</span>
+                <button class="recent-item-expand-btn"
+                        onclick="toggleRecentItemExpand(event, '${stat.id}')"
+                        title="展開詳情">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
+                <button class="recent-item-move-btn"
+                        onclick="showMovePopup(event, '${stat.id}', '${project.id}')"
+                        title="移動到其他專案">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M5 12h14M12 5l7 7-7 7"/>
+                  </svg>
+                </button>
+                <button class="recent-item-delete-btn"
+                        onclick="deleteStatFromSidebar(event, '${stat.id}')"
+                        title="刪除紀錄">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  </svg>
+                </button>
+              </div>
+              <div class="recent-item-details">
+                <div class="recent-item-details-inner">
+                  ${detailHtml}
+                </div>
+              </div>
+            `;
+            childrenContainer.appendChild(statItem);
+          });
+          
+          itemContainer.appendChild(childrenContainer);
+        }
+
+        listContainer.appendChild(itemContainer);
       });
     }
 
@@ -1904,6 +1982,13 @@
                     title="展開詳情">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <button class="recent-item-move-btn"
+                    onclick="showMovePopup(event, '${stat.id}', null)"
+                    title="移動到其他專案">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M5 12h14M12 5l7 7-7 7"/>
               </svg>
             </button>
             <button class="recent-item-delete-btn"
@@ -2296,6 +2381,13 @@
               <div class="project-record-title" title="${titleHtml}">${titleHtml}</div>
               <div class="project-record-meta">${editedLabel}</div>
             </div>
+            <button class="project-record-move-btn"
+                    onclick="showMovePopup(event, '${record.id}', '${document.getElementById('projectDetailModal').dataset.projectId || ''}')"
+                    title="移動到其他專案">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M5 12h14M12 5l7 7-7 7"/>
+              </svg>
+            </button>
             <button class="project-record-delete-btn"
                     onclick="deleteStatFromProject(event, '${record.id}')"
                     title="Delete">
@@ -2340,6 +2432,188 @@
       if (statId) {
         addStatToProject(statId, projectId);
       }
+    }
+
+    // ==================== Move Record Popup ====================
+
+    /**
+     * Show a floating popup to choose where to move a stat record.
+     * @param {Event} event - The click event (to position the popup)
+     * @param {string} statId - The stat record ID to move
+     * @param {string|null} currentProjectId - The project the record currently belongs to (null = it's in Recent)
+     */
+    function showMovePopup(event, statId, currentProjectId) {
+      event.stopPropagation();
+
+      // Remove any existing popup
+      closeMovePopup();
+
+      const popup = document.createElement('div');
+      popup.id = 'move-record-popup';
+      popup.className = 'move-record-popup';
+
+      const projects = state.projects;
+      let hasOptions = false;
+
+      let html = `<div class="move-popup-header">移動到</div>`;
+
+      // Option: Move to Recent (only if currently in a project)
+      if (currentProjectId) {
+        html += `
+          <button class="move-popup-item move-popup-item--recent"
+                  onclick="executeMoveToRecent(event, '${statId}', '${currentProjectId}')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+            <span>Recent (移至近期)</span>
+          </button>
+        `;
+        hasOptions = true;
+      }
+
+      // Option: Move to any project (exclude current)
+      projects.forEach(project => {
+        if (String(project.id) === String(currentProjectId)) return; // skip current
+        html += `
+          <button class="move-popup-item"
+                  onclick="executeMoveToProject(event, '${statId}', '${project.id}', '${currentProjectId}')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <line x1="7" y1="5" x2="17" y2="5"/>
+              <line x1="7" y1="8" x2="17" y2="8"/>
+              <rect x="4.5" y="9.5" width="15" height="10" rx="2"/>
+            </svg>
+            <span>${escapeHtml(project.name)}</span>
+          </button>
+        `;
+        hasOptions = true;
+      });
+
+      if (!hasOptions) {
+        html += `<div class="move-popup-empty">沒有可移動的目標</div>`;
+      }
+
+      popup.innerHTML = html;
+      document.body.appendChild(popup);
+
+      // Position popup near the button
+      const btn = event.currentTarget;
+      const rect = btn.getBoundingClientRect();
+      const popupWidth = 220;
+      let left = rect.right + 6;
+      let top = rect.top;
+
+      // Flip left if overflowing viewport
+      if (left + popupWidth > window.innerWidth - 12) {
+        left = rect.left - popupWidth - 6;
+      }
+      // Clamp top
+      const popupEstHeight = 50 + projects.length * 40;
+      if (top + popupEstHeight > window.innerHeight - 12) {
+        top = window.innerHeight - 12 - popupEstHeight;
+      }
+      if (top < 8) top = 8;
+
+      popup.style.left = left + 'px';
+      popup.style.top = top + 'px';
+
+      // Close on outside click (with slight delay to avoid immediate close)
+      setTimeout(() => {
+        document.addEventListener('click', closeMovePopupOnOutside, { once: true });
+      }, 10);
+    }
+
+    function closeMovePopupOnOutside(e) {
+      const popup = document.getElementById('move-record-popup');
+      if (popup && !popup.contains(e.target)) {
+        closeMovePopup();
+      } else if (popup) {
+        // Re-attach if clicked inside (but not on a button)
+        setTimeout(() => {
+          document.addEventListener('click', closeMovePopupOnOutside, { once: true });
+        }, 10);
+      }
+    }
+
+    function closeMovePopup() {
+      const existing = document.getElementById('move-record-popup');
+      if (existing) existing.remove();
+      document.removeEventListener('click', closeMovePopupOnOutside);
+    }
+
+    /**
+     * Move a record to a specific project
+     */
+    function executeMoveToProject(event, statId, targetProjectId, currentProjectId) {
+      event.stopPropagation();
+      closeMovePopup();
+
+      const before = captureTrackableActionSnapshot();
+      const statIndex = state.savedStats.findIndex(s => s.id === statId);
+      if (statIndex === -1) return;
+
+      state.savedStats[statIndex].projectId = targetProjectId;
+      state.savedStats[statIndex].updatedAt = Date.now();
+
+      const targetProject = state.projects.find(p => p.id === targetProjectId);
+      if (targetProject) targetProject.updatedAt = Date.now();
+
+      saveStateToStorage();
+      renderSidebar();
+
+      // If we moved FROM a project modal, refresh it
+      if (currentProjectId) {
+        const modal = document.getElementById('projectDetailModal');
+        if (modal && modal.classList.contains('show') && modal.dataset.projectId === currentProjectId) {
+          // If the record was selected, deselect
+          if (String(state.selectedProjectRecordId) === String(statId)) {
+            state.selectedProjectRecordId = null;
+            renderProjectDetailContent(null);
+          }
+          refreshProjectRecords(currentProjectId);
+        }
+      }
+
+      const targetName = targetProject ? targetProject.name : '專案';
+      showNotification(`已移動至「${targetName}」`);
+
+      const after = captureTrackableActionSnapshot();
+      recordTrackableAction('moveToProject', before, after);
+    }
+
+    /**
+     * Move a record back to Recent (clear its projectId)
+     */
+    function executeMoveToRecent(event, statId, currentProjectId) {
+      event.stopPropagation();
+      closeMovePopup();
+
+      const before = captureTrackableActionSnapshot();
+      const statIndex = state.savedStats.findIndex(s => s.id === statId);
+      if (statIndex === -1) return;
+
+      state.savedStats[statIndex].projectId = null;
+      state.savedStats[statIndex].updatedAt = Date.now();
+
+      saveStateToStorage();
+      renderSidebar();
+
+      // Refresh the project modal if it's open
+      if (currentProjectId) {
+        const modal = document.getElementById('projectDetailModal');
+        if (modal && modal.classList.contains('show') && modal.dataset.projectId === currentProjectId) {
+          if (String(state.selectedProjectRecordId) === String(statId)) {
+            state.selectedProjectRecordId = null;
+            renderProjectDetailContent(null);
+          }
+          refreshProjectRecords(currentProjectId);
+        }
+      }
+
+      showNotification('已移至 Recent');
+
+      const after = captureTrackableActionSnapshot();
+      recordTrackableAction('moveToRecent', before, after);
     }
 
     function filterProjectRecords() {
