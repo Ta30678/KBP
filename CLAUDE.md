@@ -52,7 +52,7 @@ Edit [config/config.json](config/config.json) (NOT root-level `config.json`). Ke
 ### Layered Architecture
 ```
 ┌─────────────────────────────────────────┐
-│  app/api/        Presentation Layer     │  Flask REST API (~80+ endpoints)
+│  app/api/        Presentation Layer     │  Flask REST API (60 endpoints)
 ├─────────────────────────────────────────┤
 │  app/input/      Input Layer            │  DXF parsing, E2K parsing, caching, multiprocessing
 ├─────────────────────────────────────────┤
@@ -71,25 +71,36 @@ Project (專案) → Building (棟) → Floor (樓層) → WallCategory (牆類�
 
 #### Input Layer (`app/input/`)
 
-**Two DXF parsing paths** (important architectural distinction):
+**DXF Ingestion — 3-step pipeline:**
 
-1. **[dxf_parser.py](app/input/dxf_parser.py)** - Original parser using `ezdxf` library
-   - Multi-entity support: LINE, LWPOLYLINE, POLYLINE, ARC, CIRCLE, SPLINE, INSERT
-   - Multi-encoding: UTF-8 → CP950 (繁中) → GBK (簡中) → auto-recovery
-   - Extracts DIMSCALE and INSUNITS for coordinate precision
+**Step 1: Parse (layer list only)**
 
-2. **[dxf_stream_parser/](app/input/dxf_stream_parser/)** - High-performance stream parser (no ezdxf dependency)
-   - Reads raw DXF group codes directly
-   - DB-backed entity storage for large files
-   - Modular entity parsers in `entity_parsers/` subdirectory
-   - Block resolution via `block_resolver.py`
-   - Used by `multiprocess_processor.py` for parallel layer processing
+Two entry points, both extract only the layer list on first call:
+- `POST /api/parse-local` — **preferred for large/Chinese-path files**: accepts a local file path directly, strips Unicode RTL control characters from the path, auto-selects lightweight mode for files >30MB
+- `POST /api/upload` + `POST /api/parse` — HTTP multipart upload then parse; same logic, but limited by upload size
+
+Both use **[dxf_parser.py](app/input/dxf_parser.py)** (`DXFParser`):
+- Full load: uses `ezdxf`; supports LINE, LWPOLYLINE, POLYLINE, ARC, CIRCLE, SPLINE, INSERT
+- Lightweight load (`load_lightweight()`): stream-reads only HEADER+TABLES sections (skips ENTITIES); reduces 90MB parse from >60s to ~5s
+- Multi-encoding: UTF-8 → CP950 (繁中) → GBK (簡中) → auto-recovery
+- Extracts DIMSCALE and INSUNITS for coordinate precision
+
+After parsing, **[dxf_stream_parser/indexer.py](app/input/dxf_stream_parser/indexer.py)** (`DXFEntityIndexer`) is triggered synchronously: it stream-scans the DXF file and stores all raw entities + block definitions into `dxf_raw_entities` in the database. This prepares data for parallel workers.
+
+**Step 2: Load layers on demand**
+
+`POST /api/projects/<id>/load-layers` — called when the user selects which layers to display:
+- **Multiprocess path** (≥3 new layers): spawns worker processes via `MultiprocessLayerCoordinator` in **[multiprocess_processor.py](app/input/multiprocess_processor.py)**. Each worker reads from `dxf_raw_entities` DB table and uses modular entity parsers (`entity_parsers/line.py`, `arc.py`, `lwpolyline.py`, `polyline.py`, `spline.py`, `ellipse.py`, `circle.py`, `hatch.py`). Block expansion handled by `BlockResolver` + `InsertExpander`.
+- **Sequential path** (<3 layers): uses `DXFParser.extract_wall_entities()` directly
+
+**Step 3: Geometry processing**
+
+Once segments are loaded into DB, subsequent API calls run geometry algorithms on the stored data.
 
 **Performance infrastructure**:
-- [multiprocess_processor.py](app/input/multiprocess_processor.py) - Multiprocess layer parsing (bypasses GIL)
-- [parallel_layer_processor.py](app/input/parallel_layer_processor.py) - Multi-threaded alternative with `LayerIndex`
-- [dxf_cache.py](app/input/dxf_cache.py) - Parse result caching (pickle-based, 7-day TTL, file hash keyed)
-- [dxf_doc_cache.py](app/input/dxf_doc_cache.py) - ezdxf document LRU cache (max 3-5 docs in memory)
+- [dxf_cache.py](app/input/dxf_cache.py) — parse result caching (pickle-based, 7-day TTL, file hash keyed); used internally by `DXFParser`
+- [dxf_doc_cache.py](app/input/dxf_doc_cache.py) — ezdxf document LRU cache (max 3-5 docs in memory); used internally by `DXFParser`
+- [dxf_group_codes.py](app/input/dxf_group_codes.py) — DXF group code reference database; optionally imported by `dxf_parser.py` for unit conversion and code interpretation
 
 **[e2k_parser.py](app/input/e2k_parser.py)** - ETABS .e2k structural file parser
 - Extracts stories, points, line connectivities, frame sections, grid lines
@@ -116,19 +127,23 @@ Project (專案) → Building (棟) → Floor (樓層) → WallCategory (牆類�
 | [spatial_index.py](app/business/geometry/spatial_index.py) | `GridIndex` for O(n×m) spatial queries (replaces O(n²)) |
 | [types.py](app/business/geometry/types.py) | `CenterlineSegment`, `CenterlineNode`, `CorridorCorner`, `STANDARD_THICKNESSES` |
 
+**[geometry_utils.py](app/business/geometry_utils.py)** — legacy shim re-exporting from `geometry/`; still directly imported by `app/api/app.py` for `find_collinear_groups_by_layer` and `merge_collinear_chain`.
+
 #### Data Layer
 
 **[database.py](app/data/database.py)** - SQLite with virtual merging support (original DXF data never modified). Includes `_migrate_database()` for schema evolution (graceful ALTER TABLE with column existence checks).
 
 #### Frontend
 
-**[static/index.html](static/index.html)** (~8200 lines) - Single-page application with:
+**[static/index.html](static/index.html)** (~10000 lines) - Single-page application with:
 - HTML5 Canvas rendering of DXF segments with pan/zoom/multi-select
 - Layer visibility toggle, color-coded by wall category
 - E2K overlay: beams, columns, axis grids with story selector
 - Identification points display
 - E2K/DXF coordinate alignment via correction factors
 - Calculation batches system for centerline statistics
+
+**[static/styles.css](static/styles.css)** / **[static/promax-sidebar.css](static/promax-sidebar.css)** — main styles and sidebar variant styles.
 
 **Canvas coordinate system** (critical for rendering work):
 - DXF screen position: `rawDxf * scale * zoom + panX`
@@ -153,6 +168,8 @@ Standard thicknesses: 100, 120, 150, 180, 200mm. Multi-step: pair detection → 
 
 **Pac-Man Stop Logic**: Centerlines stop when encountering perpendicular walls.
 
+**Calculation batches**: `calculate-objects` stores results to `calculated_centerline_details` for preview before committing to statistics via `statistics-from-calculated`.
+
 ### Coordinate Precision
 DXF INSUNITS → decimal places: `0`→2dp, `4`(mm)→2dp, `5`(cm)→3dp, `6`(m)→4dp. See [precision_config.py](app/business/precision_config.py).
 
@@ -171,9 +188,10 @@ All endpoints return: `{"success": true, "data": {...}}` or `{"success": false, 
 | E2K Processing | `POST /api/upload-e2k`, `GET /api/e2k/<id>/stories`, `GET /api/e2k/<id>/elements` |
 | Hierarchy CRUD | `/api/projects`, `/api/projects/<id>/buildings`, `/api/buildings/<id>/floors`, `/api/projects/<id>/categories` |
 | Layer Processing | `POST /api/projects/<id>/load-layers` (multiprocess on-demand) |
-| Geometry Processing | `detect-groups`, `detect-collinear-overlaps`, `calculate-centerlines`, `split-at-intersections` |
+| Geometry Processing | `detect-groups`, `detect-collinear-overlaps`, `calculate-centerlines`, `split-at-intersections`, `integrate-collinear`, `calculate-net-length` |
+| Calculation Batches | `calculate-objects`, `calculated-results`, `statistics-from-calculated`, `check-calculated`, `calculation-batches` |
 | Identification Points | `GET/POST /api/projects/<id>/identification-points` |
-| Statistics & Export | `/api/projects/<id>/summary`, `/api/projects/<id>/export/csv` |
+| Statistics & Export | `/api/projects/<id>/summary`, `/api/projects/<id>/export/csv`, `hierarchy-summary` |
 
 ## Database Schema
 
@@ -187,7 +205,7 @@ Original DXF data is never modified:
 ### Core Tables
 `projects` → `buildings` → `floors` → `wall_categories` → `wall_segments` → `parallel_groups` / `centerlines` / `collinear_merge_records`
 
-Additional: `layer_mappings`, `identification_points`, `dxf_raw_entities` (stream parser), `calculation_batches`, `calculated_centerlines`, `calculated_centerline_details`, `uncovered_segments`, `centerline_nodes`, `edit_history` (future undo/redo)
+Additional: `layer_mappings`, `identification_points`, `dxf_raw_entities` (stream parser indexer output), `calculation_batches`, `calculated_centerlines`, `calculated_centerline_details`, `uncovered_segments`, `centerline_nodes`, `edit_history` (future undo/redo)
 
 ## Import Paths
 
@@ -201,7 +219,7 @@ from app.business.geometry.centerline import build_centerlines_from_pairs
 from app.business.geometry.spatial_index import GridIndex
 ```
 
-Legacy imports from `geometry_utils` still work (re-exported) but prefer specific module imports.
+`geometry_utils` still works (re-exported) but prefer specific module imports.
 
 ## Project Directory Layout
 
@@ -211,7 +229,7 @@ KBJ/
 ├── requirements.txt        # Python dependencies
 ├── CLAUDE.md               # This file
 ├── app/                    # Application source code (layered architecture)
-├── static/                 # Frontend SPA (index.html, styles.css)
+├── static/                 # Frontend SPA (index.html, styles.css, promax-sidebar.css)
 ├── config/                 # config.json (external configuration)
 ├── tests/                  # All test files (pytest + integration/performance)
 ├── tools/                  # Standalone utilities (analyze_dxf.py)
@@ -232,4 +250,5 @@ KBJ/
 - **Database growth**: Can reach 3.8GB on large projects; consider cleanup
 - **INSUNITS=0 pitfall**: `scale=1`, treats DXF coords as meters. Real mm drawings create 1000x mismatch.
 - **Frontend missing HTML elements**: Some JS functions reference DOM elements (`buildingFilter`, `floorFilter`, `categoryFilter`, `propertiesPanel`) that don't exist in HTML. Always add null guards when accessing these.
+- **parse-local path cleaning**: `parse-local` strips leading/trailing quotes, spaces, and Unicode RTL control characters (U+202A–U+202E) that Windows File Explorer sometimes appends when copying paths.
 - **Ignore**: [skills-main/](skills-main/) is unrelated to this project
