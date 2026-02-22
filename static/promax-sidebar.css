@@ -1246,7 +1246,7 @@ body.dark-mode .sidebar {
   border-right: 1px solid var(--terra-border);
   box-shadow: 8px 0 24px rgba(66, 46, 24, 0.08);
   color: var(--terra-text);
-  font-family: "Lora", var(--font-sans);
+  font-family: "Segoe UI", "Lora", var(--font-sans);
 }
 
 body .sidebar .sidebar-logo-icon,
@@ -1384,8 +1384,7 @@ body.dark-mode .project-name {
   color: var(--terra-text);
 }
 
-body .project-count,
-body.dark-mode .project-count {
+body .project-count {
   background: #e7dfd1;
   color: var(--terra-text-muted);
 }
@@ -1413,48 +1412,39 @@ body.dark-mode .project-record-delete-btn:hover {
   background: rgba(216, 81, 69, 0.16);
 }
 
-body .recent-item-main:hover,
-body.dark-mode .recent-item-main:hover {
+body .recent-item-main:hover {
   background: rgba(189, 93, 58, 0.09);
 }
 
-body .recent-item-name,
-body.dark-mode .recent-item-name {
+body .recent-item-name {
   color: var(--terra-text);
 }
 
-body .recent-item-date,
-body.dark-mode .recent-item-date {
+body .recent-item-date {
   color: var(--terra-text-muted);
 }
 
-body .recent-item-details-inner,
-body.dark-mode .recent-item-details-inner {
+body .recent-item-details-inner {
   border-top-color: var(--terra-border);
 }
 
-body .recent-stats-table th,
-body.dark-mode .recent-stats-table th {
+body .recent-stats-table th {
   color: var(--terra-text-muted);
   border-bottom-color: var(--terra-border);
 }
 
-body .recent-stats-table td,
-body.dark-mode .recent-stats-table td {
+body .recent-stats-table td {
   color: var(--terra-text);
   border-bottom-color: #e7e0d4;
 }
 
-body .recent-stats-table tfoot td,
-body.dark-mode .recent-stats-table tfoot td {
+body .recent-stats-table tfoot td {
   border-top-color: var(--terra-border);
   color: var(--terra-text);
 }
 
 body .recent-stats-summary-row,
-body.dark-mode .recent-stats-summary-row,
-body .empty-state,
-body.dark-mode .empty-state {
+body .empty-state {
   color: var(--terra-text-muted);
 }
 
@@ -1513,7 +1503,7 @@ body.dark-mode .sidebar-new-project-cancel:hover {
     0 9px 22px rgba(85, 62, 40, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.65);
   color: var(--terra-text);
-  font-family: "Lora", var(--font-sans);
+  font-family: var(--font-sans);
   animation: none;
   opacity: 0;
   transform: translate(-50%, -46%) scale(0.97);
@@ -1887,16 +1877,9 @@ body.dark-mode .mini-sidebar-logo:hover {
 }
 
 /* 6. Adjust Main Content Layout */
-.app-container.sidebar-collapsed .main-content {
-  margin-left: var(--sidebar-collapsed-width) !important;
-  width: calc(100% - var(--sidebar-collapsed-width)) !important;
-  transition: margin-left 0.6s cubic-bezier(0.16, 1, 0.3, 1), width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-}
+/* We want the main canvas to stay full width to prevent shifting when sidebar opens/closes. */
 
 /* Ensure Main Content Animates */
-.main-content {
-  transition: margin-left 0.6s cubic-bezier(0.16, 1, 0.3, 1), width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-}
 
 /* ==================== Mini Sidebar Styling (Ensured) ==================== */
 .mini-sidebar-item {
@@ -1929,3 +1912,538 @@ body.dark-mode .mini-sidebar-logo:hover {
   box-shadow: none;
 }
 
+
+/* ==================== Mini Sidebar Popup Panels ==================== */
+
+/* Shared backdrop for both popups (always light Terra beige — same as sidebar) */
+.mini-popup {
+  position: fixed;
+  top: 16px;
+  left: calc(var(--sidebar-collapsed-width, 52px) + 8px);
+  width: 280px;
+  max-height: calc(100vh - 32px);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.28) 100%),
+    #eeece2;
+  border: 1px solid #d9d3c4;
+  border-radius: 16px;
+  box-shadow:
+    0 12px 40px rgba(66, 46, 24, 0.16),
+    0 4px 12px rgba(66, 46, 24, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  z-index: 2001;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: miniPopupIn 0.22s cubic-bezier(0.22, 0.82, 0.24, 1);
+  font-family: "Segoe UI", "Lora", var(--font-sans, sans-serif);
+  color: #2f2a22;
+}
+
+/* Dark mode: use dark background with light text */
+body.dark-mode .mini-popup {
+  background: #2d3748;
+  border-color: #4a5568;
+  color: #e2e8f0;
+}
+
+body.dark-mode .mini-popup-header {
+  border-bottom-color: #4a5568;
+}
+
+body.dark-mode .mini-popup-title,
+body.dark-mode .mini-popup-section-label {
+  color: #a0aec0;
+}
+
+body.dark-mode .mini-popup-input {
+  color: #e2e8f0;
+}
+
+body.dark-mode .mini-popup-input::placeholder {
+  color: #718096;
+}
+
+body.dark-mode .mini-popup-result-item {
+  color: #e2e8f0;
+}
+
+body.dark-mode .mini-popup-result-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+body.dark-mode .mini-popup-result-item svg {
+  color: #a0aec0;
+}
+
+body.dark-mode .mini-popup-result-tag {
+  background: rgba(255, 255, 255, 0.1);
+  color: #a0aec0;
+}
+
+body.dark-mode .mini-popup-result-tag--date {
+  background: rgba(255, 255, 255, 0.08);
+  color: #9ca3af;
+}
+
+body.dark-mode .mini-popup-empty {
+  color: #718096;
+}
+
+body.dark-mode .mini-popup-search-bar {
+  border-bottom-color: #4a5568;
+}
+
+body.dark-mode .mini-popup-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+}
+
+@keyframes miniPopupIn {
+  from { opacity: 0; transform: translateX(-10px) scale(0.97); }
+  to   { opacity: 1; transform: translateX(0)    scale(1);    }
+}
+
+/* ---- Search Popup Header ---- */
+.mini-popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px 10px;
+  border-bottom: 1px solid #d9d3c4;
+}
+
+.mini-popup-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7d7466;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.mini-popup-close {
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7d7466;
+  font-size: 13px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.mini-popup-close:hover {
+  background: rgba(189, 93, 58, 0.14);
+  color: #bd5d3a;
+}
+
+/* Search bar inside search popup */
+.mini-popup-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #d9d3c4;
+}
+
+.mini-popup-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+  color: #2f2a22;
+  font-family: inherit;
+  padding: 0;
+}
+
+.mini-popup-input::placeholder {
+  color: #7d7466;
+}
+
+.mini-popup-clear {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: #7d7466;
+  font-size: 12px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  line-height: 1;
+  transition: background 0.15s ease;
+}
+
+.mini-popup-clear:hover {
+  background: rgba(0,0,0,0.08);
+}
+
+/* Results list */
+.mini-popup-results {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+  max-height: 420px;
+}
+
+.mini-popup-empty {
+  padding: 22px 16px;
+  font-size: 13px;
+  color: #7d7466;
+  text-align: center;
+  font-style: italic;
+}
+
+/* Project/record items in search popup */
+.mini-popup-project-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  font-size: 14px;
+  color: #2f2a22;
+}
+
+.mini-popup-project-item:hover {
+  background: rgba(189, 93, 58, 0.10);
+}
+
+.mini-popup-project-item svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: #7d7466;
+}
+
+.mini-popup-project-name {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mini-popup-project-count {
+  font-size: 11px;
+  color: #7d7466;
+  background: #e7dfd1;
+  border-radius: 10px;
+  padding: 1px 8px;
+  flex-shrink: 0;
+}
+
+.mini-popup-section-label {
+  padding: 8px 14px 3px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #7d7466;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.mini-popup-result-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+  color: #2f2a22;
+  font-size: 13px;
+  transition: background 0.15s ease;
+}
+
+.mini-popup-result-item:hover {
+  background: rgba(189, 93, 58, 0.10);
+}
+
+.mini-popup-result-item svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: #7d7466;
+}
+
+.mini-popup-result-name {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mini-popup-result-tag {
+  font-size: 10px;
+  background: rgba(189, 93, 58, 0.14);
+  color: #bd5d3a;
+  border-radius: 8px;
+  padding: 1px 6px;
+  flex-shrink: 0;
+}
+
+/* Child record styling with indentation */
+.mini-popup-result-item--child {
+  padding-left: 32px;
+  font-size: 12px;
+  opacity: 0.92;
+}
+
+.mini-popup-result-item--child svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Date tag styling for records */
+.mini-popup-result-tag--date {
+  background: #e7dfd1;
+  color: #7d7466;
+}
+
+/* Recent items without icon */
+.mini-popup-result-item--recent {
+  padding-left: 14px;
+}
+
+.mini-popup-result-item--recent .mini-popup-result-name {
+  font-weight: 500;
+}
+
+/* ==================== Projects Centered Modal ==================== */
+
+/* Semi-transparent backdrop */
+.mini-projects-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(66, 58, 47, 0.25);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 2000;
+  animation: miniOverlayIn 0.2s ease;
+}
+
+@keyframes miniOverlayIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Centered modal variant */
+.mini-popup--centered {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 480px;
+  max-width: calc(100vw - 48px);
+  max-height: 72vh;
+  z-index: 2001;
+  animation: miniModalIn 0.24s cubic-bezier(0.22, 0.82, 0.24, 1);
+}
+
+@keyframes miniModalIn {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 12px)) scale(0.97); }
+  to   { opacity: 1; transform: translate(-50%, -50%)                scale(1);  }
+}
+
+/* Project modal header row */
+.mini-popup-proj-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px 14px;
+  border-bottom: 1px solid #d9d3c4;
+}
+
+.mini-popup-proj-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mini-popup-proj-title-row svg {
+  color: #7d7466;
+}
+
+.mini-popup-proj-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #2f2a22;
+  white-space: nowrap;
+}
+
+/* Inline search inside project modal header */
+.mini-popup-proj-search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #f6f3ea;
+  border: 1px solid #d4cdbf;
+  border-radius: 10px;
+  padding: 7px 12px;
+  min-width: 0;
+}
+
+.mini-popup-proj-search svg {
+  color: #7d7466;
+  flex-shrink: 0;
+}
+
+.mini-popup-proj-search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+  color: #2f2a22;
+  font-family: inherit;
+  min-width: 0;
+}
+
+.mini-popup-proj-search-input::placeholder {
+  color: #9d9186;
+}
+
+.mini-popup-proj-search-input:focus ~ .mini-popup-proj-search {
+  border-color: #bd5d3a;
+}
+
+/* Project modal close button */
+.mini-popup-proj-close {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 1px solid #d4cdbf;
+  background: #efe8da;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7d7466;
+  transition: all 0.18s ease;
+}
+
+.mini-popup-proj-close:hover {
+  background: #e2d8c7;
+  color: #2f2a22;
+  border-color: #c8bfb0;
+}
+
+/* Single-column project list in centered modal */
+.mini-proj-list {
+  padding: 6px 0 8px;
+  max-height: none;
+}
+
+.mini-proj-list .mini-popup-project-item {
+  padding: 11px 20px;
+  font-size: 14px;
+  border-bottom: 1px solid rgba(217, 211, 196, 0.5);
+}
+
+.mini-proj-list .mini-popup-project-item:last-child {
+  border-bottom: none;
+}
+
+.mini-proj-list .mini-popup-project-item:hover {
+  background: rgba(189, 93, 58, 0.09);
+  transform: translateX(2px);
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.mini-proj-list .mini-popup-project-count {
+  font-size: 12px;
+  padding: 2px 10px;
+}
+
+/* ==================== Task Updates: Dark Mode UI Fixes ==================== */
+
+/* 1. Dark mode icons to beige/white (#e2e8f0) */
+body.dark-mode .mini-sidebar-item,
+body.dark-mode .sidebar-search-icon,
+body.dark-mode .sidebar-add-btn,
+body.dark-mode .project-icon,
+body.dark-mode .sidebar-close-btn {
+  color: #e2e8f0;
+}
+
+body.dark-mode .mini-sidebar-item:hover,
+body.dark-mode .sidebar-add-btn:hover,
+body.dark-mode .sidebar-close-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+/* 2. Project stats filename white font in dark mode */
+body.dark-mode #projectDetailModal .project-record-title {
+  color: #e2e8f0;
+}
+
+/* 3. Fix residual block and shadow when file is removed from project */
+body.dark-mode #projectDetailModal .project-records-pane {
+  background: transparent;
+  border-right-color: rgba(255, 255, 255, 0.1);
+}
+
+body.dark-mode #projectDetailModal .project-empty-state {
+  background: transparent;
+  border-top-color: rgba(255, 255, 255, 0.1);
+  color: #718096;
+}
+
+body.dark-mode #projectDetailModal .project-detail-pane {
+  background: transparent;
+}
+
+body.dark-mode #projectDetailModal .project-detail-placeholder {
+  color: #718096;
+}
+
+body.dark-mode #projectDetailModal .project-record-row {
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+body.dark-mode #projectDetailModal .project-record-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+body.dark-mode #projectDetailModal .project-record-row.is-active {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 3px 0 0 #a0aec0;
+}
+
+body.dark-mode #projectDetailModal .project-detail-window {
+  background: #2d3748;
+  border-color: #4a5568;
+}
+
+body.dark-mode #projectDetailModal .project-detail-header {
+  border-bottom-color: #4a5568;
+}
+
+body.dark-mode #projectDetailModal .project-search-bar input {
+  background: #1a202c;
+  border-color: #4a5568;
+  color: #e2e8f0;
+}
+
+body.dark-mode #projectDetailModal .project-search-bar input:focus {
+  background: #2d3748;
+  border-color: var(--apple-blue);
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.2);
+}
+
+body.dark-mode #projectDetailModal .project-close-btn {
+  background: #4a5568;
+  border-color: #718096;
+  color: #a0aec0;
+}
+
+body.dark-mode #projectDetailModal .project-close-btn:hover {
+  background: #718096;
+  color: #e2e8f0;
+}

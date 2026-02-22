@@ -69,7 +69,7 @@
   --shadow-inner: inset 0 2px 4px rgba(0, 0, 0, 0.05);
   /* ===== Typography ===== */
   --font-sans: "Segoe UI", "Microsoft JhengHei", sans-serif;
-  --font-mono: "Fira Code", "JetBrains Mono", "SF Mono", Consolas, monospace;
+  --font-mono: "Segoe UI", "Fira Code", "JetBrains Mono", "SF Mono", Consolas, monospace;
   /* ===== Font Sizes ===== */
   --text-xs: 0.75rem; /* 12px */
   --text-sm: 0.8125rem; /* 13px */
@@ -119,8 +119,7 @@
   --z-tooltip: 700;
   --z-toast: 800;
   /* ===== Layout ===== */
-  --sidebar-width: 320px;
-  --toolbar-height: 0px;
+  --sidebar-width: clamp(180px, 30vw, 320px);
   --statusbar-height: 0px;
   /* ===== Canvas/Grid ===== */
   --grid-color: rgba(51, 65, 85, 0.5);
@@ -1370,7 +1369,7 @@ h6 {
 .loading-text {
   margin-top: var(--space-4);
   font-size: var(--text-sm);
-  color: var(--text-secondary);
+  color: rgba(228, 228, 231, 0.85); /* loading overlay bg is always dark; use high-contrast light text */
 }
 @keyframes spin {
   to {
@@ -2966,4 +2965,413 @@ body.dark-mode .project-search-bar input {
 
 body.dark-mode .project-search-bar input::placeholder {
   color: #718096;
+}
+
+/* ==================== Dark Mode: CSS Token Overrides ==================== */
+/* Redefine design tokens for dark mode so all token-using elements adapt automatically. */
+/* Elements with hardcoded (non-token) colors still need explicit overrides below.    */
+body.dark-mode {
+  /* Background tokens */
+  --bg-primary: #1e1a16;
+  --bg-secondary: #2b2620;
+  --bg-tertiary: #3d342e;
+  --bg-elevated: #332c27;
+  --bg-glass: rgba(43, 38, 32, 0.9);
+  --bg-glass-light: rgba(43, 38, 32, 0.7);
+
+  /* Text tokens */
+  --text-primary: #E4E4E7;
+  --text-secondary: rgba(228, 228, 231, 0.6);
+  --text-muted: rgba(228, 228, 231, 0.4);
+  --text-disabled: rgba(228, 228, 231, 0.25);
+
+  /* Border tokens */
+  --border-primary: rgba(228, 228, 231, 0.1);
+  --border-secondary: rgba(228, 228, 231, 0.15);
+  --border-light: rgba(228, 228, 231, 0.05);
+
+  /* Shadow tokens (heavier for dark backgrounds) */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+
+  /* Apple system gray tokens (used by stats cards, tabs, separators) */
+  --apple-gray-6: #2b2620;
+  --apple-gray-5: #3d342e;
+  --apple-gray-4: rgba(228, 228, 231, 0.3);
+  --apple-gray-3: rgba(228, 228, 231, 0.4);
+  --apple-gray-2: rgba(228, 228, 231, 0.6);
+  --apple-gray-1: rgba(228, 228, 231, 0.5);
+  --apple-separator: rgba(228, 228, 231, 0.08);
+
+  /* Glass tokens */
+  --glass-bg: rgba(43, 38, 32, 0.9);
+  --glass-bg-heavy: rgba(43, 38, 32, 0.95);
+  --glass-bg-light: rgba(43, 38, 32, 0.7);
+  --glass-border: rgba(228, 228, 231, 0.15);
+  --glass-border-outer: rgba(0, 0, 0, 0.3);
+}
+
+/* ==================== Dark Mode Overrides for Promax Redesign ==================== */
+/* 1. Sidebar */
+body.dark-mode .sidebar {
+  background: #2b2620 !important;
+}
+
+body.dark-mode .sidebar .project-name,
+body.dark-mode .sidebar .recent-item-name,
+body.dark-mode .sidebar .e2k-title,
+body.dark-mode .sidebar .sidebar-logo-text {
+  color: #E4E4E7 !important;
+}
+
+body.dark-mode .sidebar .recent-item-date,
+body.dark-mode .sidebar .empty-state,
+body.dark-mode .sidebar .e2k-filename,
+body.dark-mode .sidebar .e2k-info {
+  color: rgba(228, 228, 231, 0.6) !important;
+}
+
+body.dark-mode .sidebar .project-count {
+  background: rgba(228, 228, 231, 0.15) !important;
+  color: rgba(228, 228, 231, 0.9) !important;
+}
+
+/* Make PROJECTS and RECENTS section titles brighter so they are readable */
+body.dark-mode .sidebar .sidebar-section-title {
+  color: rgba(228, 228, 231, 0.85) !important;
+}
+
+body.dark-mode .sidebar-search-bar {
+  background: rgba(0, 0, 0, 0.15) !important;
+  border-color: rgba(228, 228, 231, 0.1) !important;
+}
+body.dark-mode .sidebar-search-input {
+  color: #E4E4E7 !important;
+}
+body.dark-mode .sidebar-search-input::placeholder {
+  color: rgba(228, 228, 231, 0.4) !important;
+}
+
+/* 2. Popups and Modals */
+body.dark-mode .lg-modal-glass,
+body.dark-mode .dock-popup,
+body.dark-mode .mini-popup,
+body.dark-mode .overlap-popup,
+body.dark-mode .move-record-popup,
+body.dark-mode .modal,
+body.dark-mode .modal-header,
+body.dark-mode .modal-footer,
+body.dark-mode .modal-body,
+body.dark-mode #projectDetailModal .project-detail-window,
+body.dark-mode #projectDetailModal .project-detail-body,
+body.dark-mode #projectDetailModal .project-records-pane,
+body.dark-mode #projectDetailModal .project-detail-pane,
+body.dark-mode #projectDetailModal .project-empty-state,
+body.dark-mode #projectDetailModal .project-detail-placeholder,
+body.dark-mode #projectDetailModal .project-detail-content {
+  background: #2b2620 !important;
+  border-color: rgba(228, 228, 231, 0.1) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
+  color: #E4E4E7 !important;
+}
+
+body.dark-mode #projectDetailModal .project-record-row:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+body.dark-mode #projectDetailModal .project-record-row.is-active {
+  background: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: inset 3px 0 0 rgba(228, 228, 231, 0.8) !important;
+}
+
+body.dark-mode .lg-modal {
+  border-color: rgba(228, 228, 231, 0.1) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
+}
+
+body.dark-mode .lg-modal-title,
+body.dark-mode .dock-popup-title,
+body.dark-mode .mini-popup-title,
+body.dark-mode .mini-popup-proj-title,
+body.dark-mode .overlap-popup-title,
+body.dark-mode .project-detail-title,
+body.dark-mode .move-popup-item {
+  color: #E4E4E7 !important;
+  text-shadow: none !important;
+}
+
+body.dark-mode .dock-popup-info,
+body.dark-mode .dock-popup-toggle-row,
+body.dark-mode .record-index,
+body.dark-mode .record-meta,
+body.dark-mode .mini-popup-empty,
+body.dark-mode .project-empty-state,
+body.dark-mode .move-popup-empty {
+  color: rgba(228, 228, 231, 0.6) !important;
+}
+
+body.dark-mode .lg-modal-input,
+body.dark-mode .project-search-bar input,
+body.dark-mode .mini-popup-input,
+body.dark-mode .mini-popup-proj-search-input {
+  background: rgba(0, 0, 0, 0.2) !important;
+  border-color: rgba(228, 228, 231, 0.15) !important;
+  color: #E4E4E7 !important;
+  box-shadow: none !important;
+}
+
+body.dark-mode .lg-modal-input::placeholder,
+body.dark-mode .project-search-bar input::placeholder,
+body.dark-mode .mini-popup-input::placeholder,
+body.dark-mode .mini-popup-proj-search-input::placeholder {
+  color: rgba(228, 228, 231, 0.4) !important;
+}
+
+body.dark-mode .project-detail-header,
+body.dark-mode .dock-popup-header,
+body.dark-mode .mini-popup-header,
+body.dark-mode .mini-popup-proj-header,
+body.dark-mode .overlap-popup-header,
+body.dark-mode .move-popup-header,
+body.dark-mode .modal-header {
+  border-bottom-color: rgba(228, 228, 231, 0.1) !important;
+}
+
+body.dark-mode .modal-title {
+  color: #E4E4E7 !important;
+}
+
+body.dark-mode .modal-close {
+  color: rgba(228, 228, 231, 0.6) !important;
+}
+
+body.dark-mode .project-record-item {
+  border-bottom-color: rgba(228, 228, 231, 0.05) !important;
+}
+body.dark-mode .project-record-item:hover {
+  background: rgba(255, 255, 255, 0.03) !important;
+}
+
+body.dark-mode .project-close-btn,
+body.dark-mode .dock-popup-close,
+body.dark-mode .mini-popup-close,
+body.dark-mode .mini-popup-proj-close,
+body.dark-mode .overlap-popup-close {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #E4E4E7 !important;
+  border-color: rgba(228, 228, 231, 0.1) !important;
+}
+body.dark-mode .project-close-btn:hover,
+body.dark-mode .dock-popup-close:hover,
+body.dark-mode .mini-popup-close:hover,
+body.dark-mode .mini-popup-proj-close:hover,
+body.dark-mode .overlap-popup-close:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+
+body.dark-mode .project-detail-body {
+  background: transparent !important;
+}
+
+body.dark-mode .sidebar-new-project-input {
+  background: rgba(0, 0, 0, 0.2) !important;
+  color: #E4E4E7 !important;
+  border-color: rgba(228, 228, 231, 0.15) !important;
+  box-shadow: none !important;
+}
+
+body.dark-mode .sidebar-new-project-cancel,
+body.dark-mode .sidebar-search-clear {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: rgba(228, 228, 231, 0.6) !important;
+}
+body.dark-mode .sidebar-new-project-cancel:hover,
+body.dark-mode .sidebar-search-clear:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #E4E4E7 !important;
+}
+
+/* Fix text colors inside the modal in dark mode */
+body.dark-mode label,
+body.dark-mode .form-label,
+body.dark-mode .modal-body {
+  color: #E4E4E7 !important;
+}
+
+body.dark-mode .modal-close {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+body.dark-mode .modal-close:hover {
+  background: rgba(255, 255, 255, 0.15) !important;
+}
+
+body.dark-mode .form-input {
+  background: rgba(0, 0, 0, 0.2) !important;
+  color: #E4E4E7 !important;
+  border-color: rgba(228, 228, 231, 0.15) !important;
+  box-shadow: none !important;
+}
+body.dark-mode .form-input::placeholder {
+  color: rgba(228, 228, 231, 0.4) !important;
+}
+body.dark-mode .form-input option {
+  background: #2b2620 !important;
+  color: #E4E4E7 !important;
+}
+
+/* Fix buttons in dark mode */
+body.dark-mode .btn-outline {
+  color: #60a5fa !important;
+  border-color: rgba(228, 228, 231, 0.2) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+body.dark-mode .btn-outline:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #93c5fd !important;
+}
+
+/* Fix Layer Select Modal specific inner parts */
+body.dark-mode #layerSelectModal div[style*="f9f9f7"] {
+  background: rgba(0, 0, 0, 0.2) !important;
+  border-color: rgba(228, 228, 231, 0.1) !important;
+  color: rgba(228, 228, 231, 0.85) !important;
+}
+body.dark-mode #layerSelectModal div[style*="border: 1px solid #eee"],
+body.dark-mode #layerSelectModal div[style*="border: 1px solid #eee;"] {
+  border-color: rgba(228, 228, 231, 0.1) !important;
+}
+
+body.dark-mode #layerSelectList {
+  border-color: rgba(228, 228, 231, 0.1) !important;
+}
+
+body.dark-mode .layer-select-item {
+  background: transparent !important;
+  border-bottom-color: rgba(228, 228, 231, 0.05) !important;
+  color: #E4E4E7 !important;
+}
+
+/* Highlighted layer items */
+body.dark-mode .layer-select-item[style*="fff8e1"],
+body.dark-mode .layer-select-item.selected {
+  background: rgba(245, 166, 35, 0.15) !important;
+}
+
+body.dark-mode .layer-select-item:hover {
+  background: rgba(255, 255, 255, 0.03) !important;
+}
+
+/* General Stats table fix */
+body.dark-mode .stats-table th {
+  background: rgba(0, 0, 0, 0.2) !important;
+  color: rgba(228, 228, 231, 0.85) !important;
+  border-bottom-color: rgba(228, 228, 231, 0.1) !important;
+}
+
+body.dark-mode .stats-table td {
+  color: #E4E4E7 !important;
+  border-bottom-color: rgba(228, 228, 231, 0.1) !important;
+}
+
+body.dark-mode .stats-table tr:hover td {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+body.dark-mode .stats-table tfoot td,
+body.dark-mode .recent-stats-table tfoot td,
+body.dark-mode #projectDetailModal .project-detail-content-inner .recent-stats-table tfoot td {
+  border-top-color: rgba(228, 228, 231, 0.1) !important;
+  color: #E4E4E7 !important;
+}
+
+body.dark-mode #projectDetailModal .project-detail-content-inner .recent-stats-table tfoot td:last-child {
+  color: #34d399 !important; /* brighter green for dark mode */
+}
+
+body.dark-mode .recent-stats-table th,
+body.dark-mode #projectDetailModal .project-detail-content-inner .recent-stats-table th {
+  color: rgba(228, 228, 231, 0.6) !important;
+  border-bottom-color: rgba(228, 228, 231, 0.1) !important;
+}
+
+body.dark-mode .recent-stats-table td,
+body.dark-mode #projectDetailModal .project-detail-content-inner .recent-stats-table td {
+  color: #E4E4E7 !important;
+  border-bottom-color: rgba(228, 228, 231, 0.05) !important;
+}
+
+body.dark-mode .recent-stats-summary-row,
+body.dark-mode #projectDetailModal .project-detail-content-inner .recent-stats-summary-row,
+body.dark-mode #projectDetailModal .project-detail-placeholder {
+  color: rgba(228, 228, 231, 0.6) !important;
+}
+
+/* Secondary and Primary buttons fix for dark mode */
+body.dark-mode .btn-secondary {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #E4E4E7 !important;
+  border-color: rgba(228, 228, 231, 0.2) !important;
+  box-shadow: none !important;
+}
+body.dark-mode .btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2) !important;
+}
+
+body.dark-mode .btn-primary {
+  background: rgba(0, 122, 255, 0.3) !important;
+  color: #93c5fd !important;
+  border-color: rgba(0, 122, 255, 0.4) !important;
+  box-shadow: none !important;
+}
+body.dark-mode .btn-primary:hover:not(:disabled) {
+  background: rgba(0, 122, 255, 0.4) !important;
+  color: #bfdbfe !important;
+}
+
+/* Modal inline inputs fix */
+body.dark-mode .layer-wall-thickness-inline {
+  background: rgba(0, 0, 0, 0.2) !important;
+  color: #E4E4E7 !important;
+  border: 1px solid rgba(228, 228, 231, 0.15) !important;
+}
+body.dark-mode .layer-wall-thickness-inline::placeholder {
+  color: rgba(228, 228, 231, 0.4) !important;
+}
+
+/* Fix Liquid Glass Modal Buttons (.lg-btn) for dark mode */
+body.dark-mode .lg-btn-cancel {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #E4E4E7 !important;
+  border: 1px solid rgba(228, 228, 231, 0.2) !important;
+  box-shadow: none !important;
+}
+body.dark-mode .lg-btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.2) !important;
+  box-shadow: none !important;
+}
+
+body.dark-mode .lg-btn-confirm {
+  background: rgba(0, 122, 255, 0.3) !important;
+  color: #93c5fd !important;
+  border: 1px solid rgba(0, 122, 255, 0.4) !important;
+  box-shadow: none !important;
+}
+body.dark-mode .lg-btn-confirm:hover {
+  background: rgba(0, 122, 255, 0.4) !important;
+  color: #bfdbfe !important;
+  box-shadow: none !important;
+}
+
+/* ==================== Dark Mode: Hardcoded-color element overrides ==================== */
+/* Elements below use hardcoded (non-token) background/color values that the token block  */
+/* above cannot fix. Each entry includes a comment explaining why an explicit override     */
+/* is needed rather than just relying on the token system.                                 */
+
+/* .stats-result-card uses hardcoded `background: white` instead of a token */
+body.dark-mode .stats-result-card {
+  background: #2b2620 !important;
+}
+body.dark-mode .stats-result-total {
+  background: rgba(0, 122, 255, 0.08) !important; /* slightly brighter tint for dark bg */
 }

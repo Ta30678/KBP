@@ -155,7 +155,7 @@
       max-width: calc(100vw - 48px);
       padding: 28px 26px 22px;
       border-radius: 22px;
-      font-family: '微軟正黑體', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+      font-family: var(--font-sans);
       /* 絕對不在此層放 backdrop-filter！放到 .lg-modal-glass 静態子層 */
       border: 1px solid rgba(255, 255, 255, 0.85);
       box-shadow: 0 8px 32px 0 rgba(100, 130, 200, 0.22),
@@ -195,7 +195,7 @@
       font-size: 16px;
       font-weight: 700;
       letter-spacing: 0.02em;
-      font-family: '微軟正黑體', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+      font-family: var(--font-sans);
       color: rgba(30, 45, 80, 0.88);
       text-shadow: 0 1px 0 rgba(255,255,255,0.6);
     }
@@ -210,7 +210,7 @@
       -webkit-backdrop-filter: blur(8px);
       color: rgba(25, 40, 70, 0.90);
       font-size: 14px;
-      font-family: '微軟正黑體', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+      font-family: var(--font-sans);
       outline: none;
       transition: border-color 0.2s, box-shadow 0.2s;
       box-shadow: inset 0 1px 3px rgba(100,130,200,0.10);
@@ -231,7 +231,7 @@
       border-radius: 50px;
       font-size: 13px;
       font-weight: 600;
-      font-family: '微軟正黑體', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+      font-family: var(--font-sans);
       cursor: pointer;
       border: none;
       transition: transform 0.15s cubic-bezier(0.175,0.885,0.32,1.275),
@@ -478,7 +478,7 @@
         </div>
         
         <!-- 2. Middle: Search Icon (Search Project/Record) -->
-        <div class="mini-sidebar-item" title="Search">
+        <div class="mini-sidebar-item" id="miniSidebarSearchBtn" title="搜尋">
            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
              <circle cx="11" cy="11" r="8"></circle>
              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -486,7 +486,7 @@
         </div>
 
         <!-- 3. Bottom: Project Icon (Stack - Matches sidebar project items) -->
-        <div class="mini-sidebar-item" title="Projects">
+        <div class="mini-sidebar-item" id="miniSidebarProjectBtn" title="Projects">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="7" y1="5" x2="17" y2="5"></line>
             <line x1="7" y1="8" x2="17" y2="8"></line>
@@ -495,6 +495,56 @@
         </div>
       </div>
     </aside>
+
+    <!-- ===== Mini Sidebar Search Popup ===== -->
+    <div id="miniSearchPopup" class="mini-popup" style="display:none;">
+      <div class="mini-popup-header">
+        <span class="mini-popup-title">搜尋</span>
+        <button class="mini-popup-close" id="miniSearchPopupClose" title="關閉">&#x2715;</button>
+      </div>
+      <div class="mini-popup-search-bar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" style="flex-shrink:0;color:var(--terra-text-muted)">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="miniSearchInput" class="mini-popup-input" placeholder="搜尋專案或紀錄..." autocomplete="off" />
+        <button class="mini-popup-clear" id="miniSearchClear" style="display:none;" title="清除">&#x2715;</button>
+      </div>
+      <div id="miniSearchResults" class="mini-popup-results">
+        <div class="mini-popup-empty">請輸入關鍵字搜尋</div>
+      </div>
+    </div>
+
+    <!-- ===== Mini Sidebar Projects Popup (Centered Modal) ===== -->
+    <div id="miniProjectsOverlay" class="mini-projects-overlay" style="display:none;" onclick="if(event.target===this){document.getElementById('miniProjectsOverlay').style.display='none';document.getElementById('miniProjectsPopup').style.display='none';}"></div>
+    <div id="miniProjectsPopup" class="mini-popup mini-popup--centered" style="display:none;">
+      <div class="mini-popup-proj-header">
+        <div class="mini-popup-proj-title-row">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="7" y1="5" x2="17" y2="5"></line>
+            <line x1="7" y1="8" x2="17" y2="8"></line>
+            <rect x="4.5" y="9.5" width="15" height="10" rx="2"></rect>
+          </svg>
+          <span class="mini-popup-proj-title">Projects</span>
+        </div>
+        <div class="mini-popup-proj-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="miniProjectsSearch" class="mini-popup-proj-search-input" placeholder="Search project..." autocomplete="off" />
+        </div>
+        <button class="mini-popup-proj-close" id="miniProjectsPopupClose" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="miniProjectsList" class="mini-popup-results mini-proj-list">
+        <div class="mini-popup-empty">尚無專案</div>
+      </div>
+    </div>
 
     <!-- 主內容區 -->
     <main class="main-content">
@@ -927,7 +977,7 @@
         </div>
       </div>
       <div class="modal-footer" style="flex-direction: column; align-items: stretch; gap: 8px;">
-        <label style="font-size: 13px; font-weight: 500;">Project</label>
+        <label style="font-size: 13px; font-weight: 500;">儲存至專案</label>
         <div style="display: flex; align-items: center; gap: 8px;">
           <select id="statsProjectSelect" class="form-input"
                   style="flex: 1; padding: 6px 10px; font-size: 13px; text-align: center;">
@@ -1097,7 +1147,7 @@
     <div class="project-detail-window">
       <div class="project-detail-header">
         <div class="project-detail-title-group">
-           <h2 class="project-detail-title" id="projectDetailTitle">Project Name</h2>
+           <h2 class="project-detail-title" id="projectDetailTitle"></h2>
         </div>
         <div class="project-detail-actions">
            <div class="project-search-bar">
@@ -1126,7 +1176,7 @@
         </div>
         <div class="project-detail-pane">
           <div class="project-detail-placeholder" id="projectDetailPlaceholder">
-            Select a record to view details
+            選擇一筆紀錄以檢視詳情
           </div>
           <div class="project-detail-content" id="projectDetailContent" style="display:none"></div>
         </div>
@@ -3185,6 +3235,17 @@
 
       // 鍵盤快捷鍵
       document.addEventListener("keydown", handleKeyDown);
+
+      // 點擊遮罩（backdrop）關閉視窗
+      // 僅處理 .modal-overlay.show — projectNameModal 使用 is-open 類別並有獨立的 onclick 處理器，故排除
+      document.addEventListener("click", (e) => {
+        const overlay = e.target.closest(".modal-overlay.show");
+        if (!overlay || overlay.id === "projectNameModal") return;
+        if (e.target !== overlay) return; // 點擊的是視窗內部，不是遮罩本身
+        const closeBtn = overlay.querySelector(".modal-close, .project-close-btn");
+        if (closeBtn) closeBtn.click();
+        else overlay.classList.remove("show");
+      });
 
       // 點擊任何地方時隱藏右鍵選單
       document.addEventListener("click", hideContextMenu);
@@ -10399,6 +10460,9 @@
       function toggleSidebar(collapsed) {
         if (!sidebar || !appContainer) return;
         
+        // Close mini popups whenever sidebar state changes
+        if (typeof closeMiniPopups === 'function') closeMiniPopups();
+
         if (collapsed) {
           sidebar.classList.add('collapsed');
           appContainer.classList.add('sidebar-collapsed');
@@ -10497,6 +10561,208 @@
         // Initialize Projects & Stats
         if (typeof loadStateFromStorage === 'function') loadStateFromStorage();
       }
+
+      // ==================== Mini Sidebar Popups ====================
+
+      const miniSearchBtn     = document.getElementById('miniSidebarSearchBtn');
+      const miniProjectBtn    = document.getElementById('miniSidebarProjectBtn');
+      const miniSearchPopup   = document.getElementById('miniSearchPopup');
+      const miniProjectsPopup = document.getElementById('miniProjectsPopup');
+
+      function closeMiniPopups() {
+        if (miniSearchPopup)   miniSearchPopup.style.display   = 'none';
+        if (miniProjectsPopup) miniProjectsPopup.style.display = 'none';
+        const ov = document.getElementById('miniProjectsOverlay');
+        if (ov) ov.style.display = 'none';
+      }
+
+      // Close when clicking outside either popup
+      document.addEventListener('click', (e) => {
+        if (!miniSearchPopup || !miniProjectsPopup) return;
+        const clickedInside =
+          miniSearchPopup.contains(e.target)   ||
+          miniProjectsPopup.contains(e.target) ||
+          (miniSearchBtn  && miniSearchBtn.contains(e.target))  ||
+          (miniProjectBtn && miniProjectBtn.contains(e.target));
+        if (!clickedInside) closeMiniPopups();
+      });
+
+      const miniSearchClose   = document.getElementById('miniSearchPopupClose');
+      const miniProjectsClose = document.getElementById('miniProjectsPopupClose');
+      if (miniSearchClose)   miniSearchClose.addEventListener('click',   () => { miniSearchPopup.style.display = 'none'; });
+      if (miniProjectsClose) miniProjectsClose.addEventListener('click', () => { closeMiniPopups(); });
+
+      // ---- SEARCH POPUP ----
+      function renderMiniSearchResults(query) {
+        const resultsEl = document.getElementById('miniSearchResults');
+        if (!resultsEl) return;
+        query = (query || '').trim().toLowerCase();
+        if (!query) {
+          resultsEl.innerHTML = '<div class="mini-popup-empty">請輸入關鍵字搜尋</div>';
+          return;
+        }
+        const frag = document.createDocumentFragment();
+        let hasAny = false;
+
+        if (typeof state !== 'undefined') {
+          // ===== PROJECTS 區塊 =====
+          let hasProjectsSection = false;
+          (state.projects || []).forEach(p => {
+            // Find all records that belong to this project
+            const projectStats = (state.savedStats || []).filter(s => s.projectId === p.id);
+
+            // Determine if project or its records match the search query
+            let projectMatches = p.name.toLowerCase().includes(query);
+            let matchingStats = projectStats.filter(s => s.name && s.name.toLowerCase().includes(query));
+
+            // Show project if it matches or has matching children
+            if (projectMatches || matchingStats.length > 0) {
+              // Add PROJECTS section label only once
+              if (!hasProjectsSection) {
+                const label = document.createElement('div');
+                label.className = 'mini-popup-section-label';
+                label.textContent = 'PROJECTS';
+                frag.appendChild(label);
+                hasProjectsSection = true;
+                hasAny = true;
+              }
+
+              // Add project item
+              const projectItem = document.createElement('div');
+              projectItem.className = 'mini-popup-result-item';
+              const count = projectStats.length;
+              projectItem.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="7" y1="5" x2="17" y2="5"></line><line x1="7" y1="8" x2="17" y2="8"></line><rect x="4.5" y="9.5" width="15" height="10" rx="2"></rect></svg><span class="mini-popup-result-name">' + p.name + '</span>' + (count > 0 ? '<span class="mini-popup-result-tag">' + count + '</span>' : '');
+              projectItem.addEventListener('click', () => { closeMiniPopups(); if (typeof openProjectDetailModal === 'function') openProjectDetailModal(p.id); });
+              frag.appendChild(projectItem);
+
+              // Add matching child records under the project
+              if (matchingStats.length > 0) {
+                matchingStats.forEach(s => {
+                  const childItem = document.createElement('div');
+                  childItem.className = 'mini-popup-result-item mini-popup-result-item--child';
+                  const date = new Date(s.timestamp);
+                  const dateStr = `${date.getMonth() + 1}/${date.getDate()}`;
+                  childItem.innerHTML =
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+                    '<path d="M7 6 v4 a6 6 0 0 0 6 6 h4" />' +
+                    '<polyline points="14 13 17 16 14 19" />' +
+                    '</svg>' +
+                    '<span class="mini-popup-result-name">' + (typeof escapeHtml === 'function' ? escapeHtml(s.name) : s.name) + '</span>' +
+                    '<span class="mini-popup-result-tag mini-popup-result-tag--date">' + dateStr + '</span>';
+                  frag.appendChild(childItem);
+                });
+              }
+            }
+          });
+
+          // ===== RECENTS 區塊 =====
+          const recentRecords = (state.savedStats || [])
+            .filter(s => !s.projectId && s.name && s.name.toLowerCase().includes(query));
+
+          if (recentRecords.length > 0) {
+            hasAny = true;
+            const label = document.createElement('div');
+            label.className = 'mini-popup-section-label';
+            label.textContent = 'RECENTS';
+            frag.appendChild(label);
+
+            recentRecords.forEach(s => {
+              const date = new Date(s.timestamp);
+              const dateStr = `${date.getMonth() + 1}/${date.getDate()}`;
+              const item = document.createElement('div');
+              item.className = 'mini-popup-result-item mini-popup-result-item--recent';
+              item.innerHTML = '<span class="mini-popup-result-name">' + (typeof escapeHtml === 'function' ? escapeHtml(s.name) : s.name) + '</span><span class="mini-popup-result-tag mini-popup-result-tag--date">' + dateStr + '</span>';
+              frag.appendChild(item);
+            });
+          }
+        }
+
+        if (!hasAny) {
+          const empty = document.createElement('div');
+          empty.className = 'mini-popup-empty';
+          empty.textContent = '找不到符合的結果';
+          frag.appendChild(empty);
+        }
+        resultsEl.innerHTML = '';
+        resultsEl.appendChild(frag);
+      }
+
+      if (miniSearchBtn) {
+        miniSearchBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const isOpen = miniSearchPopup.style.display !== 'none';
+          closeMiniPopups();
+          if (!isOpen) {
+            miniSearchPopup.style.display = 'flex';
+            const inp = document.getElementById('miniSearchInput');
+            if (inp) { inp.value = ''; inp.focus(); }
+            const clr = document.getElementById('miniSearchClear');
+            if (clr) clr.style.display = 'none';
+            renderMiniSearchResults('');
+          }
+        });
+      }
+
+      const miniSearchInput = document.getElementById('miniSearchInput');
+      const miniSearchClear = document.getElementById('miniSearchClear');
+      if (miniSearchInput) {
+        miniSearchInput.addEventListener('input', () => {
+          const q = miniSearchInput.value;
+          if (miniSearchClear) miniSearchClear.style.display = q ? 'inline' : 'none';
+          renderMiniSearchResults(q);
+        });
+      }
+      if (miniSearchClear) {
+        miniSearchClear.addEventListener('click', () => {
+          if (miniSearchInput) { miniSearchInput.value = ''; miniSearchInput.focus(); }
+          miniSearchClear.style.display = 'none';
+          renderMiniSearchResults('');
+        });
+      }
+
+      // ---- PROJECTS POPUP ----
+      function renderMiniProjectsList(filterQuery) {
+        const listEl = document.getElementById('miniProjectsList');
+        if (!listEl) return;
+        const q = (filterQuery || '').trim().toLowerCase();
+        const projects = (typeof state !== 'undefined' && state.projects) ? state.projects : [];
+        const filtered = q ? projects.filter(p => p.name.toLowerCase().includes(q)) : projects;
+        if (filtered.length === 0) {
+          listEl.innerHTML = q ? '<div class="mini-popup-empty">找不到符合的專案</div>' : '<div class="mini-popup-empty">尚無專案</div>';
+          return;
+        }
+        listEl.innerHTML = '';
+        filtered.forEach(p => {
+          const count = (typeof state !== 'undefined' && state.savedStats) ? state.savedStats.filter(s => s.projectId === p.id).length : 0;
+          const item = document.createElement('div');
+          item.className = 'mini-popup-project-item';
+          item.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="7" y1="5" x2="17" y2="5"></line><line x1="7" y1="8" x2="17" y2="8"></line><rect x="4.5" y="9.5" width="15" height="10" rx="2"></rect></svg><span class="mini-popup-project-name">' + p.name + '</span><span class="mini-popup-project-count">' + count + '</span>';
+          item.addEventListener('click', () => { closeMiniPopups(); if (typeof openProjectDetailModal === 'function') openProjectDetailModal(p.id); });
+          listEl.appendChild(item);
+        });
+      }
+
+      // Wire up the project search filter
+      const miniProjectsSearch = document.getElementById('miniProjectsSearch');
+      if (miniProjectsSearch) {
+        miniProjectsSearch.addEventListener('input', () => renderMiniProjectsList(miniProjectsSearch.value));
+      }
+
+      if (miniProjectBtn) {
+        miniProjectBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const isOpen = miniProjectsPopup.style.display !== 'none';
+          closeMiniPopups();
+          if (!isOpen) {
+            if (miniProjectsSearch) miniProjectsSearch.value = '';
+            renderMiniProjectsList('');
+            const ov = document.getElementById('miniProjectsOverlay');
+            if (ov) ov.style.display = 'block';
+            miniProjectsPopup.style.display = 'flex';
+          }
+        });
+      }
+
     });
   </script>
 

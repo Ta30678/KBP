@@ -36,5 +36,6 @@
     "project-filesystem",
     "filesystem",
     "sqlite"
-  ]
+  ],
+  "outputStyle": "default"
 }
