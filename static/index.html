@@ -351,6 +351,11 @@
           <span class="sidebar-logo-text">質量計算</span>
         </div>
         
+        <!-- Excel 匯出按鈕 -->
+        <button class="sidebar-excel-btn" id="sidebarExcelBtn" title="匯出 Excel" onclick="exportToExcel()">
+          <img src="/excel-icon.png" alt="Excel" style="width:20px;height:20px;object-fit:contain;display:block;">
+        </button>
+
         <!-- 新增: 側邊欄關閉按鈕 -->
         <button class="sidebar-close-btn" id="sidebarCloseBtn" title="收合側邊欄">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1299,6 +1304,12 @@
       renderMode: "full", // 'full' | 'fast' | 'lod'
       needsRender: false, // requestAnimationFrame 節流標記
       rafId: null, // requestAnimationFrame ID
+      // filteredSegments 快取：避免每次 mousemove 重跑 O(n) 過濾
+      _filteredSegmentsCache: null,
+      _filteredSegmentsDirty: true,
+      // mergedPaths 快取：避免每 frame 重跑 O(n²) 的 mergeCenterlinePaths
+      _mergedPathsCache: null,
+      _mergedPathsDirty: true,
     };
 
     // ==================== 單位轉換 ====================
@@ -2260,6 +2271,70 @@
       renderSidebar();
       const after = captureTrackableActionSnapshot();
       recordTrackableAction('deleteStatFromSidebar', before, after);
+    }
+
+    /**
+     * 匯出所有紀錄為 Excel 檔案
+     */
+    async function exportToExcel() {
+      const stats = state.savedStats || [];
+      if (!stats.length) {
+        alert('沒有可匯出的紀錄');
+        return;
+      }
+
+      // Build project name map from state.projects
+      const projectNameMap = {};
+      (state.projects || []).forEach(p => {
+        projectNameMap[String(p.id)] = p.name || p.building_code || String(p.id);
+      });
+
+      const records = stats.map(stat => ({
+        name: stat.name || '未命名紀錄',
+        projectId: stat.projectId ? String(stat.projectId) : null,
+        projectName: stat.projectId
+          ? (projectNameMap[String(stat.projectId)] || String(stat.projectId))
+          : 'Recents',
+        layers: (stat.layers || []).map(l => ({
+          layer: l.layer || l.name || '',
+          centerlineLengthM: l.centerlineLengthM || 0
+        }))
+      }));
+
+      const btn = document.getElementById('sidebarExcelBtn');
+      if (btn) btn.style.opacity = '0.5';
+
+      try {
+        const res = await fetch('/api/export/excel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ records })
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          alert('匯出失敗: ' + (err.error || res.status));
+          return;
+        }
+
+        const cd = res.headers.get('Content-Disposition') || '';
+        const match = cd.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+        const filename = match ? match[1].replace(/['"]/g, '') : 'wall_export.xlsx';
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        alert('匯出失敗: ' + e.message);
+      } finally {
+        if (btn) btn.style.opacity = '';
+      }
     }
 
     /**
@@ -3289,6 +3364,7 @@
       state.permanentLayers.forEach((layerName) => {
         state.layerVisibility[layerName] = visible;
       });
+      state._filteredSegmentsDirty = true;
       updateSidebarLayerList();
       render();
     }
@@ -4903,6 +4979,7 @@
         state.segments = state.allSegments.filter((seg) =>
           state.permanentLayers.includes(seg.layer),
         );
+        state._filteredSegmentsDirty = true;
         console.log(
           "[confirmLayerSelection] 過濾後線段數:",
           state.segments.length,
@@ -5034,6 +5111,7 @@
       state.segments = state.allSegments.filter((seg) =>
         state.permanentLayers.includes(seg.layer),
       );
+      state._filteredSegmentsDirty = true;
 
       console.log(
         "已載入",
@@ -5113,6 +5191,7 @@
           // 切換可見性狀態
           state.layerVisibility[layerName] =
             !state.layerVisibility[layerName];
+          state._filteredSegmentsDirty = true;
           const isVisible = state.layerVisibility[layerName];
 
           console.log("[layer-toggle] 切換後 isVisible:", isVisible);
@@ -5419,13 +5498,23 @@
     }
 
     // ========== 渲染函數 ==========
-    /**
-     * 排程渲染 - 直接呼叫 performRender
-     * 注意：移除了 requestAnimationFrame 節流機制，因為它會導致渲染卡住
-     */
+    // RAF dirty flag：確保同一 frame 內無論觸發多少次 render()，只執行一次 performRender()
+    // 瀏覽器在 frame 間可處理鍵盤事件，解決 ENTER/ESC 無反應問題
+    let _renderScheduled = false;
+
+    // hover 位移閾值：滑鼠移動超過 N 像素才重新執行 findSegmentAtPoint()
+    let _lastHoverX = -9999;
+    let _lastHoverY = -9999;
+    const _HOVER_PX_THRESHOLD = 3;
+
     function scheduleRender() {
-      // 直接執行渲染，避免 requestAnimationFrame 導致的卡住問題
-      performRender();
+      if (!_renderScheduled) {
+        _renderScheduled = true;
+        requestAnimationFrame(() => {
+          _renderScheduled = false;
+          performRender();
+        });
+      }
     }
 
     /**
@@ -5457,11 +5546,12 @@
 
 
 
-      // 分離選中和未選中的線段
+      // 分離選中和未選中的線段（用 Set 做 O(1) 查找，取代 O(n) includes）
+      const selectedSet = new Set(state.selectedSegments);
       const selected = [];
       const nonSelected = [];
       visibleSegments.forEach((seg) => {
-        if (state.selectedSegments.includes(seg)) {
+        if (selectedSet.has(seg)) {
           selected.push(seg);
         } else {
           nonSelected.push(seg);
@@ -5667,6 +5757,11 @@
     }
 
     function getFilteredSegments() {
+      // 快取命中：同一 frame 內多次呼叫直接回傳，避免重複 O(n) 掃描
+      if (!state._filteredSegmentsDirty && state._filteredSegmentsCache !== null) {
+        return state._filteredSegmentsCache;
+      }
+
       let filtered = state.segments;
 
       // 檢查圖層可見性
@@ -5695,6 +5790,8 @@
         );
       }
 
+      state._filteredSegmentsCache = filtered;
+      state._filteredSegmentsDirty = false;
       return filtered;
     }
 
@@ -5933,11 +6030,37 @@
       // 取得動態縮放係數（取代硬編碼的 /1000）
       const scale = getCoordinateScale(state.insunits);
 
-      // 合併共線且相連的中心線段（修復 2）
-      const mergedPaths = mergeCenterlinePaths(state.centerlines);
+      // Fix 6: 快取 mergeCenterlinePaths 結果（避免每 frame 重跑 O(n²)）
+      if (state._mergedPathsDirty || state._mergedPathsCache === null) {
+        const paths = mergeCenterlinePaths(state.centerlines);
+        // Fix 7: 預算每條 path 的 AABB，供 viewport culling 使用
+        for (const path of paths) {
+          let bMinX = Infinity, bMinY = Infinity, bMaxX = -Infinity, bMaxY = -Infinity;
+          for (const pt of path.points) {
+            if (pt[0] < bMinX) bMinX = pt[0]; if (pt[0] > bMaxX) bMaxX = pt[0];
+            if (pt[1] < bMinY) bMinY = pt[1]; if (pt[1] > bMaxY) bMaxY = pt[1];
+          }
+          path.bbox = { minX: bMinX, minY: bMinY, maxX: bMaxX, maxY: bMaxY };
+        }
+        state._mergedPathsCache = paths;
+        state._mergedPathsDirty = false;
+      }
+      const mergedPaths = state._mergedPathsCache;
+
+      // Fix 7: viewport bounds（DXF 座標空間），用於 culling
+      const zs = state.zoom * scale;
+      const vMinX = -state.panX / zs;
+      const vMaxX = (canvas.width - state.panX) / zs;
+      const vMinY = -state.panY / zs;
+      const vMaxY = (canvas.height - state.panY) / zs;
 
       // 以合併路徑方式繪製（減少線段數量、避免節點重複）
       for (const path of mergedPaths) {
+        // Fix 7: viewport culling - 跳過畫面外的路徑
+        if (path.bbox &&
+            (path.bbox.maxX < vMinX || path.bbox.minX > vMaxX ||
+             path.bbox.maxY < vMinY || path.bbox.minY > vMaxY)) continue;
+
         // 跳過 Hover 的中心線（稍後單獨繪製）
         let containsHovered = false;
         if (state.hoveredCenterline) {
@@ -7138,7 +7261,12 @@
         return;
       }
 
-      // 懸停偵測（永遠啟用）
+      // 懸停偵測（位移閾值：移動超過 3px 才重新掃描，避免靜止抖動觸發 O(n) 線性搜尋）
+      const _movedPx = Math.abs(x - _lastHoverX) + Math.abs(y - _lastHoverY);
+      if (_movedPx < _HOVER_PX_THRESHOLD) return;
+      _lastHoverX = x;
+      _lastHoverY = y;
+
       const hovered = findSegmentAtPoint(x, y);
 
       // 中心線懸停偵測
@@ -8116,6 +8244,7 @@
 
     function applyFilters() {
       updateFloorFilter();
+      state._filteredSegmentsDirty = true;
       render();
       updateStatusBar();
 
@@ -8418,6 +8547,7 @@
       if (!snapshot) return;
 
       state.centerlines = deepCloneHistoryState(snapshot.centerlines || []);
+      state._mergedPathsDirty = true;
       state.calculatedSegmentIds = new Set(snapshot.calculatedSegmentIds || []);
       state.showCenterlines = Boolean(snapshot.showCenterlines);
       state.lastCalculationBatchId = snapshot.lastCalculationBatchId ?? null;
@@ -8770,6 +8900,7 @@
         if (result.success) {
           console.log("[fetchCalculatedResults] 成功獲取計算結果");
           state.centerlines = result.centerlines || [];
+          state._mergedPathsDirty = true;
           // 如果後端有返回 nodes，這裡也可以更新 nodes，但目前的 API 只有 centerlines
           // state.centerlineNodes = result.nodes || []; 
           state.showCenterlines = true;

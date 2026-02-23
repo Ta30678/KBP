@@ -1297,6 +1297,32 @@ body.dark-mode .sidebar-close-btn:hover {
   height: 18px;
 }
 
+/* Excel Export Button (to the left of close button) */
+.sidebar-excel-btn {
+  position: absolute;
+  top: 20px;
+  right: 60px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  padding: 0;
+}
+
+.sidebar-excel-btn:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+body.dark-mode .sidebar-excel-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
 body .sidebar-search-wrapper,
 body.dark-mode .sidebar-search-wrapper {
   border-bottom: 1px solid var(--terra-border);

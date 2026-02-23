@@ -19,6 +19,9 @@ pytest-cov==4.1.0
 # Optional: for better error logging
 python-dotenv==1.0.0
 
+# Excel Export
+openpyxl>=3.1.0
+
 # Optional: Performance Profiling (development only)
 # line-profiler>=4.0.0
 # memory-profiler>=0.61.0

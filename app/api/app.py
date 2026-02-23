@@ -2,7 +2,7 @@
 Flask API Backend for Wall Quantity Calculator
 提供 RESTful API 供前端使用
 """
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, request, jsonify, send_from_directory, send_file
 from flask_cors import CORS
 from werkzeug.utils import secure_filename
 import builtins
@@ -10,6 +10,8 @@ import os
 import sys
 import json
 import re
+import io
+import zipfile
 
 # Add project root to Python path
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
@@ -2267,6 +2269,325 @@ def export_csv(project_id):
         mimetype='text/csv',
         headers={"Content-Disposition": f"attachment; filename=wall_summary_{project_id}.csv"}
     )
+
+
+# ==================== Excel 匯出 ====================
+
+def _extract_thickness_cm(name):
+    """從類別名稱解析牆厚 (cm)，例如 '15cm外牆' -> 15。找不到回傳 None。"""
+    m = re.search(r'(\d+(?:\.\d+)?)\s*cm', name, re.IGNORECASE)
+    return float(m.group(1)) if m else None
+
+
+def _classify_layer(name):
+    """
+    依類別名稱分類，回傳 (section, row_label, sub_label)。
+    section: '外牆' | '內牆' | '其他'
+    row_label: 最終列名 (已含厚度前綴，如 '15cm外牆')
+    sub_label: '梁下' | '版下' | ''
+    """
+    t = _extract_thickness_cm(name)
+    tcm = f"{int(t)}cm" if t is not None and t == int(t) else (f"{t}cm" if t is not None else "")
+
+    if '帷幕' in name:
+        return ('外牆', '帷幕外牆', '')
+    if '連續壁' in name:
+        return ('外牆', f"{tcm}連續壁" if tcm else '連續壁', '')
+    if '外牆' in name:
+        return ('外牆', f"{tcm}外牆" if tcm else '外牆', '')
+    if '輕隔間' in name:
+        return ('內牆', '輕隔間', '')
+    if '輕質灌漿' in name:
+        return ('內牆', '輕質灌漿牆', '')
+    if '內牆' in name:
+        sub = '梁下' if '梁下' in name else ('版下' if '版下' in name else '')
+        label = f"{tcm}RC內牆" if tcm else 'RC內牆'
+        return ('內牆', label, sub)
+    if '陽台' in name:
+        return ('其他', '陽台牆', '')
+    if 'RC' in name or '剪力' in name:
+        return ('其他', f"{tcm}RC(剪力)牆" if tcm else 'RC(剪力)牆', '')
+    return ('其他', name, '')
+
+
+def _build_excel_sheet(ws, layers, category_meta):
+    """
+    在 openpyxl worksheet ws 上寫入牆量統計表。
+    layers: [{"layer": str, "centerlineLengthM": float}]
+    category_meta: {category_name: {"wall_thickness": float|None, "height_formula": str|None}}
+    """
+    from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+
+    RED_FILL   = PatternFill("solid", fgColor="CC0000")
+    GRAY_FILL  = PatternFill("solid", fgColor="D9D9D9")
+    TEAL_FILL  = PatternFill("solid", fgColor="70AD47")  # 梁下
+    YELLOW_FILL= PatternFill("solid", fgColor="FFD966")  # 版下
+    WHITE_FONT = Font(bold=True, color="FFFFFF", size=12)
+    BOLD       = Font(bold=True)
+    SMALL      = Font(size=9, italic=True, color="595959")
+
+    thin = Side(style='thin')
+    BORDER = Border(left=thin, right=thin, top=thin, bottom=thin)
+    CENTER = Alignment(horizontal='center', vertical='center')
+    LEFT   = Alignment(horizontal='left', vertical='center')
+
+    # ── Row 1: title ────────────────────────────────────────────
+    ws.merge_cells('A1:F1')
+    c = ws['A1']
+    c.value = '請輸入下表資訊'
+    c.fill = RED_FILL
+    c.font = WHITE_FONT
+    c.alignment = CENTER
+    c.border = BORDER
+
+    # ── Row 2: section header ───────────────────────────────────
+    ws.merge_cells('B2:F2')
+    ws['A2'].value = ''
+    ws['A2'].border = BORDER
+    c = ws['B2']
+    c.value = '牆板資訊'
+    c.fill = GRAY_FILL
+    c.font = BOLD
+    c.alignment = CENTER
+    c.border = BORDER
+
+    # ── Row 3: column headers ───────────────────────────────────
+    headers = ['', '面積/牆長', '版厚/牆厚', '單位重', '女兒牆高', '']
+    for col, h in enumerate(headers, 1):
+        c = ws.cell(row=3, column=col, value=h)
+        c.font = BOLD
+        c.alignment = CENTER
+        c.border = BORDER
+
+    # ── Row 4: units ────────────────────────────────────────────
+    units = ['', 'm2/m', 'cm', 'tf/m2', 'm', '']
+    for col, u in enumerate(units, 1):
+        c = ws.cell(row=4, column=col, value=u)
+        c.font = SMALL
+        c.alignment = CENTER
+        c.border = BORDER
+
+    # ── Classify and group layers ────────────────────────────────
+    sections_order = ['外牆', '內牆', '其他']
+    sections = {s: [] for s in sections_order}
+    for item in layers:
+        name = item.get('layer', '')
+        length = item.get('centerlineLengthM', 0)
+        section, row_label, sub_label = _classify_layer(name)
+
+        # thickness: parse from name first, fallback to DB meta
+        t = _extract_thickness_cm(name)
+        if t is None and name in category_meta:
+            wt = category_meta[name].get('wall_thickness')
+            if wt:
+                t = wt / 10.0  # mm -> cm
+
+        # height for 陽台牆
+        height_val = '---'
+        if section == '其他' and row_label == '陽台牆' and name in category_meta:
+            hf = category_meta[name].get('height_formula', '')
+            try:
+                hv = float(hf)
+                height_val = round(hv / 1000.0, 3) if hv > 10 else round(hv, 3)
+            except (ValueError, TypeError):
+                pass
+
+        sections[section].append({
+            'row_label': row_label,
+            'sub_label': sub_label,
+            'length': length,
+            'thickness': round(t, 1) if t is not None else '---',
+            'height': height_val,
+        })
+
+    # ── Write rows ───────────────────────────────────────────────
+    row = 5
+    SECTION_FILL = PatternFill("solid", fgColor="F2F2F2")
+
+    for section in sections_order:
+        items = sections[section]
+        if not items:
+            continue
+
+        # Section label row
+        c = ws.cell(row=row, column=1, value=section + '：')
+        c.font = Font(bold=True, italic=True)
+        c.fill = SECTION_FILL
+        c.alignment = LEFT
+        c.border = BORDER
+        for col in range(2, 7):
+            ws.cell(row=row, column=col).border = BORDER
+            ws.cell(row=row, column=col).fill = SECTION_FILL
+        row += 1
+
+        for item in items:
+            ws.cell(row=row, column=1, value=item['row_label']).border = BORDER
+            ws.cell(row=row, column=1).alignment = LEFT
+
+            # length
+            lc = ws.cell(row=row, column=2, value=round(item['length'], 2) if item['length'] else 0)
+            lc.border = BORDER
+            lc.alignment = CENTER
+
+            # thickness
+            ws.cell(row=row, column=3, value=item['thickness']).border = BORDER
+            ws.cell(row=row, column=3).alignment = CENTER
+
+            # unit weight
+            ws.cell(row=row, column=4, value='---').border = BORDER
+            ws.cell(row=row, column=4).alignment = CENTER
+
+            # height
+            ws.cell(row=row, column=5, value=item['height']).border = BORDER
+            ws.cell(row=row, column=5).alignment = CENTER
+
+            # sub-label (梁下/版下) in column F
+            sub = item['sub_label']
+            if sub == '梁下':
+                sc = ws.cell(row=row, column=6, value='←梁下')
+                sc.fill = TEAL_FILL
+                sc.font = Font(bold=True, color="FFFFFF")
+                sc.alignment = CENTER
+                sc.border = BORDER
+            elif sub == '版下':
+                sc = ws.cell(row=row, column=6, value='←版下')
+                sc.fill = YELLOW_FILL
+                sc.font = Font(bold=True)
+                sc.alignment = CENTER
+                sc.border = BORDER
+            else:
+                ws.cell(row=row, column=6, value='').border = BORDER
+
+            row += 1
+
+        row += 1  # blank row between sections
+
+    # ── Column widths ────────────────────────────────────────────
+    ws.column_dimensions['A'].width = 22
+    ws.column_dimensions['B'].width = 14
+    ws.column_dimensions['C'].width = 12
+    ws.column_dimensions['D'].width = 10
+    ws.column_dimensions['E'].width = 12
+    ws.column_dimensions['F'].width = 8
+    ws.row_dimensions[1].height = 22
+
+
+@app.route('/api/export/excel', methods=['POST'])
+def export_excel():
+    """
+    匯出 Excel 牆量統計表。
+    Input JSON: { "records": [{ "name", "projectId", "projectName", "layers": [{layer, centerlineLengthM}] }] }
+    Output: .xlsx (single project) or .zip (multiple projects)
+    """
+    try:
+        import openpyxl
+    except ImportError:
+        return jsonify({"success": False, "error": "缺少 openpyxl 套件，請執行 pip install openpyxl"}), 500
+
+    try:
+        data = request.get_json(force=True)
+    except Exception as e:
+        return jsonify({"success": False, "error": f"JSON 解析失敗: {e}"}), 400
+
+    records = data.get('records', [])
+    if not records:
+        return jsonify({"success": False, "error": "沒有可匯出的紀錄"}), 400
+
+    try:
+        return _do_export_excel(openpyxl, records)
+    except Exception as e:
+        import traceback
+        tb = traceback.format_exc()
+        app.logger.error("Excel export error:\n%s", tb)
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+def _do_export_excel(openpyxl, records):
+    # Group by projectId
+    project_groups = {}  # key: (projectId, projectName)
+    for rec in records:
+        pid = rec.get('projectId') or 'recents'
+        pname = rec.get('projectName') or 'Recents'
+        key = (pid, pname)
+        project_groups.setdefault(key, []).append(rec)
+
+    # Build one workbook per project
+    workbooks = {}  # filename -> bytes
+    for (pid, pname), recs in project_groups.items():
+        wb = openpyxl.Workbook()
+        wb.remove(wb.active)  # remove default sheet
+
+        # Gather category metadata from DB if we have a numeric project_id
+        category_meta = {}
+        try:
+            int_pid = int(pid)
+            cats = db.get_categories(int_pid)
+            for cat in cats:
+                category_meta[cat['category_name']] = {
+                    'wall_thickness': cat.get('wall_thickness'),
+                    'height_formula': cat.get('height_formula'),
+                }
+        except (ValueError, TypeError):
+            pass
+
+        # Sheet name dedup (Excel forbids [ ] : * ? / \ in sheet names)
+        _invalid_sheet = re.compile(r'[\[\]:*?/\\]')
+        used_names = set()
+        for rec in recs:
+            raw_name = rec.get('name') or '紀錄'
+            base = _invalid_sheet.sub('_', raw_name)[:28]
+            sheet_name = base
+            n = 2
+            while sheet_name in used_names:
+                sheet_name = f"{base}({n})"
+                n += 1
+            used_names.add(sheet_name)
+
+            ws = wb.create_sheet(title=sheet_name)
+            _build_excel_sheet(ws, rec.get('layers', []), category_meta)
+
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        safe_name = re.sub(r'[\\/*?:"<>|]', '_', pname)
+        workbooks[f"{safe_name}.xlsx"] = buf.getvalue()
+
+    if len(workbooks) == 1:
+        fname, data_bytes = next(iter(workbooks.items()))
+        return send_file(
+            io.BytesIO(data_bytes),
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            as_attachment=True,
+            download_name=fname
+        )
+
+    # Multiple projects -> zip
+    zip_buf = io.BytesIO()
+    with zipfile.ZipFile(zip_buf, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for fname, data_bytes in workbooks.items():
+            zf.writestr(fname, data_bytes)
+    zip_buf.seek(0)
+    return send_file(
+        zip_buf,
+        mimetype='application/zip',
+        as_attachment=True,
+        download_name='wall_export.zip'
+    )
+
+
+@app.route('/excel-icon.png')
+def serve_excel_icon():
+    """提供 Excel 圖示檔案"""
+    # Try the exact filename with en-dash
+    for candidate in [
+        'Microsoft_Office_Excel_\u2013present\u2019.svg.png',
+        'Microsoft_Office_Excel_(2025\u2013present).svg.png',
+    ]:
+        full = os.path.join(project_root, candidate)
+        if os.path.exists(full):
+            return send_file(full, mimetype='image/png')
+    return ('', 404)
 
 
 # ==================== E2K 結構圖 API ====================

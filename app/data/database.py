@@ -402,6 +402,14 @@ class DatabaseManager:
             CREATE INDEX IF NOT EXISTS idx_merged_secondary
             ON merged_segments(merged_segment_id)
         """)
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_calc_details_project_batch
+            ON calculated_centerline_details(project_id, batch_id)
+        """)
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_uncovered_project_batch
+            ON uncovered_segments(project_id, batch_id)
+        """)
 
         self.conn.commit()
 
