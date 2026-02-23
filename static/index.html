@@ -351,6 +351,22 @@
           <span class="sidebar-logo-text">質量計算</span>
         </div>
         
+        <!-- DXF 匯入按鈕 -->
+        <button class="sidebar-import-btn" id="sidebarDxfBtn"
+                title="匯入 DXF 建築圖"
+                onclick="document.getElementById('fileInput').click()">
+          <img src="dxf-icon.png" alt="DXF"
+               style="width:20px;height:20px;object-fit:contain;display:block;">
+        </button>
+
+        <!-- E2K 匯入按鈕 -->
+        <button class="sidebar-import-btn" id="sidebarE2kBtn"
+                title="匯入 E2K 結構圖"
+                onclick="document.getElementById('e2kFileInput').click()">
+          <img src="e2k-icon.png" alt="E2K"
+               style="width:20px;height:20px;object-fit:contain;display:block;">
+        </button>
+
         <!-- Excel 匯出按鈕 -->
         <button class="sidebar-excel-btn" id="sidebarExcelBtn" title="匯出 Excel" onclick="exportToExcel()">
           <img src="/excel-icon.png" alt="Excel" style="width:20px;height:20px;object-fit:contain;display:block;">

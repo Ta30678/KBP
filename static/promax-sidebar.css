@@ -19,7 +19,7 @@
 }
 
 .sidebar-section-title {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--text-secondary);
   letter-spacing: -0.01em;
@@ -142,7 +142,7 @@
 }
 
 .project-name {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 500;
   color: var(--text-primary);
   white-space: nowrap;
@@ -152,7 +152,7 @@
 }
 
 .project-count {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--text-muted);
   background: var(--bg-tertiary);
   padding: 2px 6px;
@@ -239,7 +239,7 @@
 }
 
 .recent-date {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -248,7 +248,7 @@
 }
 
 .recent-title {
-  font-size: 13px;
+  font-size: 15px;
   color: var(--text-primary);
   margin-bottom: 2px;
   white-space: nowrap;
@@ -257,7 +257,7 @@
 }
 
 .recent-subtitle {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
@@ -265,7 +265,7 @@
 .empty-state {
   padding: 20px;
   text-align: center;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--text-muted);
   font-style: italic;
 }
@@ -655,7 +655,7 @@
 
 .recent-item-name {
   flex: 1;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 450;
   color: var(--text-primary);
   white-space: nowrap;
@@ -665,7 +665,7 @@
 }
 
 .recent-item-date {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--text-muted);
   white-space: nowrap;
   flex-shrink: 0;
@@ -1267,11 +1267,11 @@ body.dark-mode .sidebar .sidebar-logo-text {
 /* Sidebar Close Button (Internal) */
 .sidebar-close-btn {
   position: absolute;
-  top: 20px;
-  right: 20px;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  top: 19px;
+  right: 16px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--terra-text-muted);
@@ -1293,18 +1293,18 @@ body.dark-mode .sidebar-close-btn:hover {
 }
 
 .sidebar-close-btn svg {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
 }
 
 /* Excel Export Button (to the left of close button) */
 .sidebar-excel-btn {
   position: absolute;
-  top: 20px;
-  right: 60px;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  top: 19px;
+  right: 62px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   border: 1px solid transparent;
   background: transparent;
   display: flex;
@@ -1322,6 +1322,38 @@ body.dark-mode .sidebar-close-btn:hover {
 body.dark-mode .sidebar-excel-btn:hover {
   background: rgba(255, 255, 255, 0.1);
 }
+
+/* DXF / E2K import icon buttons (sidebar header) */
+.sidebar-import-btn {
+  position: absolute;
+  top: 19px;
+  width: 40px;
+  height: 40px;
+  background: none;
+  border: none;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  padding: 0;
+}
+
+.sidebar-import-btn:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+body.dark-mode .sidebar-import-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+#sidebarDxfBtn { right: 154px; }
+#sidebarE2kBtn { right: 108px; }
+
+/* Icon image sizes inside sidebar buttons */
+.sidebar-import-btn img { width: 26px !important; height: 26px !important; }
+.sidebar-excel-btn img  { width: 26px !important; height: 26px !important; }
 
 body .sidebar-search-wrapper,
 body.dark-mode .sidebar-search-wrapper {
