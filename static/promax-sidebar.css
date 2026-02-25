@@ -19,7 +19,7 @@
 }
 
 .sidebar-section-title {
-  font-size: 15px;
+  font-size: 22px;
   font-weight: 600;
   color: var(--text-secondary);
   letter-spacing: -0.01em;
@@ -142,7 +142,7 @@
 }
 
 .project-name {
-  font-size: 16px;
+  font-size: 23px;
   font-weight: 500;
   color: var(--text-primary);
   white-space: nowrap;
@@ -152,7 +152,7 @@
 }
 
 .project-count {
-  font-size: 13px;
+  font-size: 19px;
   color: var(--text-muted);
   background: var(--bg-tertiary);
   padding: 2px 6px;
@@ -248,7 +248,7 @@
 }
 
 .recent-title {
-  font-size: 15px;
+  font-size: 22px;
   color: var(--text-primary);
   margin-bottom: 2px;
   white-space: nowrap;
@@ -257,7 +257,7 @@
 }
 
 .recent-subtitle {
-  font-size: 13px;
+  font-size: 19px;
   color: var(--text-secondary);
 }
 
@@ -265,7 +265,7 @@
 .empty-state {
   padding: 20px;
   text-align: center;
-  font-size: 15px;
+  font-size: 23px;
   color: var(--text-muted);
   font-style: italic;
 }
@@ -283,9 +283,9 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 800px;
-  max-width: 90vw;
-  height: 80vh;
+  width: 1248px;
+  max-width: 96vw;
+  height: 98vh;
   
   background: rgba(255, 255, 255, 0.65); /* Promax Glass */
   backdrop-filter: blur(25px) saturate(180%);
@@ -342,7 +342,7 @@
 }
 
 .project-detail-title {
-  font-size: 24px;
+  font-size: 31px;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
@@ -436,7 +436,7 @@
 .record-index {
   font-family: var(--font-mono);
   font-weight: 600;
-  font-size: 14px;
+  font-size: 23px;
   color: var(--text-muted);
   width: 40px;
   flex-shrink: 0;
@@ -447,14 +447,14 @@
 }
 
 .record-title {
-  font-size: 15px;
+  font-size: 26px;
   font-weight: 500;
   color: var(--text-primary);
   margin-bottom: 2px;
 }
 
 .record-meta {
-  font-size: 12px;
+  font-size: 21px;
   color: var(--text-secondary);
   font-family: var(--font-mono);
 }
@@ -463,7 +463,7 @@
   padding: 40px;
   text-align: center;
   color: var(--text-muted);
-  font-size: 15px;
+  font-size: 26px;
 }
 
 /* ==================== Sidebar Search Bar ==================== */
@@ -501,7 +501,7 @@
   border: none;
   outline: none;
   background: transparent;
-  font-size: 13px;
+  font-size: 19px;
   color: var(--text-primary);
   padding: 8px 0;
   font-family: inherit;
@@ -655,7 +655,7 @@
 
 .recent-item-name {
   flex: 1;
-  font-size: 15px;
+  font-size: 23px;
   font-weight: 450;
   color: var(--text-primary);
   white-space: nowrap;
@@ -665,7 +665,7 @@
 }
 
 .recent-item-date {
-  font-size: 13px;
+  font-size: 21px;
   color: var(--text-muted);
   white-space: nowrap;
   flex-shrink: 0;
@@ -1023,16 +1023,16 @@ body.dark-mode .move-popup-item:hover {
 .recent-stats-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 18px;
 }
 
 .recent-stats-table th {
   text-align: left;
-  padding: 4px 6px;
+  padding: 6px 8px;
   font-weight: 600;
   color: var(--text-secondary);
   border-bottom: 1.5px solid #e5e7eb;
-  font-size: 11px;
+  font-size: 17px;
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -1042,7 +1042,7 @@ body.dark-mode .move-popup-item:hover {
 }
 
 .recent-stats-table td {
-  padding: 4px 6px;
+  padding: 6px 8px;
   color: var(--text-primary);
   border-bottom: 1px solid #f1f5f9;
 }
@@ -1050,7 +1050,7 @@ body.dark-mode .move-popup-item:hover {
 .recent-stats-table td:last-child {
   text-align: right;
   font-variant-numeric: tabular-nums;
-  font-size: 11px;
+  font-size: 17px;
 }
 
 .recent-stats-table tfoot td {
@@ -1066,10 +1066,10 @@ body.dark-mode .move-popup-item:hover {
 
 .recent-stats-color-dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  margin-right: 6px;
+  margin-right: 8px;
   vertical-align: middle;
   flex-shrink: 0;
 }
@@ -1079,8 +1079,22 @@ body.dark-mode .move-popup-item:hover {
   justify-content: space-between;
   align-items: center;
   padding: 4px 6px;
-  font-size: 12px;
+  font-size: 18px;
   color: var(--text-secondary);
+}
+
+/* ==================== Unit Selection Highlight ==================== */
+
+.unit-select-btn.unit-selected {
+  background: rgba(255, 255, 255, 0.95) !important;
+  border-color: rgba(255, 255, 255, 0.9) !important;
+  color: #623316 !important;
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.35),
+    0 3px 8px rgba(0, 0, 0, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.60) !important;
+  transform: none !important;
+  font-weight: 700 !important;
 }
 
 /* ==================== Search Filter ==================== */
@@ -1547,10 +1561,10 @@ body.dark-mode .sidebar-new-project-cancel:hover {
 }
 
 #projectDetailModal .project-detail-window {
-  width: 860px;
-  height: 620px;
-  max-width: 94vw;
-  max-height: 88vh;
+  width: 54vw;
+  height: 55vh;
+  max-width: 54vw;
+  max-height: 55vh;
   border-radius: 24px;
   border: 1px solid var(--terra-border);
   background:
@@ -1582,7 +1596,7 @@ body.dark-mode .sidebar-new-project-cancel:hover {
 
 #projectDetailModal .project-detail-title {
   color: var(--terra-text);
-  font-size: 28px;
+  font-size: 36px;
 }
 
 #projectDetailModal .project-search-bar {
@@ -1695,7 +1709,7 @@ body.dark-mode .sidebar-new-project-cancel:hover {
 
 #projectDetailModal .project-record-title {
   color: var(--terra-text);
-  font-size: 16px;
+  font-size: 24px;
   line-height: 1.28;
   font-weight: 500;
   white-space: nowrap;
@@ -1706,7 +1720,7 @@ body.dark-mode .sidebar-new-project-cancel:hover {
 #projectDetailModal .project-record-meta {
   margin-top: 4px;
   color: var(--terra-text-muted);
-  font-size: 12px;
+  font-size: 17px;
   line-height: 1.3;
 }
 
@@ -1740,7 +1754,7 @@ body.dark-mode .sidebar-new-project-cancel:hover {
   text-align: center;
   border-top: 1px solid #e7e0d4;
   color: var(--terra-text-muted);
-  font-size: 14px;
+  font-size: 24px;
   background: rgba(255, 250, 244, 0.88);
 }
 

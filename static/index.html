@@ -167,7 +167,7 @@
       will-change: transform, opacity;
       /* 預設隱藏狀態 */
       opacity: 0;
-      transform: translate3d(0, 10px, 0) scale(0.97);
+      transform: translate3d(0, 10px, 0) scale(1.26);
       transition: opacity 0.20s ease, transform 0.20s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
     /* 静態 glass 層：不參與動畫，专責處理 backdrop-filter --該層不動，blur 可被 GPU 快取 */
@@ -188,7 +188,7 @@
     /* 開啟時：進入正常狀態 */
     .lg-modal-overlay.is-open .lg-modal {
       opacity: 1;
-      transform: translate3d(0, 0, 0) scale(1);
+      transform: translate3d(0, 0, 0) scale(1.3);
     }
     .lg-modal-title {
       margin: 0 0 16px;
@@ -601,7 +601,7 @@
   <div class="dock-trigger"></div>
   <div class="dock-container" id="dockContainer">
     <div class="dock" id="dock">
-      <!-- ===== Group 1: Display Controls (Beige) ===== -->
+      <!-- ===== Group 1: Display Controls ===== -->
 
       <!-- 1. Dark/Light Mode -->
       <div class="dock-item" id="dockThemeToggle" data-tooltip="明亮/黑暗模式">
@@ -610,8 +610,8 @@
         </div>
       </div>
 
-      <!-- 2. DXF Layer (upload → layer management + wall thickness) -->
-      <div class="dock-item" id="dockDxfLayer" data-tooltip="上傳 DXF 圖檔">
+      <!-- 2. DXF Layer Management (upload removed — managed via sidebar) -->
+      <div class="dock-item" id="dockDxfLayer" data-tooltip="圖層管理">
         <div class="dock-icon dock-icon--dxf-layer">
           <svg id="dockDxfLayerIcon" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <!-- 3 stacked pages = DXF multi-layer -->
@@ -626,8 +626,8 @@
         </div>
       </div>
 
-      <!-- 3. E2K Structure (upload → structural display) -->
-      <div class="dock-item" id="dockE2kStructure" data-tooltip="上傳 E2K 結構檔">
+      <!-- 3. E2K Structure Display Control (upload removed — managed via sidebar) -->
+      <div class="dock-item" id="dockE2kStructure" data-tooltip="E2K 結構圖">
         <div class="dock-icon dock-icon--e2k-structure">
           <svg id="dockE2kStructureIcon" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <!-- Structural frame: columns + beams + flanges (H-steel cross) -->
@@ -651,7 +651,7 @@
             <line x1="3" y1="8" x2="21" y2="8"/>
             <!-- Wall bottom face (solid) -->
             <line x1="3" y1="16" x2="21" y2="16"/>
-            <!-- Centerline (dashed, engineering drawing standard) -->
+            <!-- Centerline (dashed) -->
             <line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="4.5 2.8" stroke-width="1.5"/>
             <!-- Center cross mark -->
             <line x1="11.2" y1="10.5" x2="12.8" y2="10.5" stroke-width="1.4"/>
@@ -677,7 +677,7 @@
       <!-- Separator 1 -->
       <div class="dock-separator"></div>
 
-      <!-- ===== Group 2: Calculation (Blue) ===== -->
+      <!-- ===== Group 2: Calculation ===== -->
 
       <!-- 6. Calculate -->
       <div class="dock-item" id="dockCalculate" data-tooltip="計算物件">
@@ -696,32 +696,26 @@
       <!-- Separator 2 -->
       <div class="dock-separator"></div>
 
-      <!-- ===== Group 3: History ===== -->
+      <!-- ===== Group 3: History (Undo/Redo) ===== -->
 
+      <!-- 8. Undo — clear curved arrow pointing left -->
       <div class="dock-item" id="dockUndo" data-tooltip="上一步 (Ctrl+Z)">
         <div class="dock-icon dock-icon--history">
-          <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <!-- Clock circle with gap for CCW arrow -->
-            <path d="M12 6.5 A5.5 5.5 0 1 0 7.2 10"/>
-            <!-- Counter-clockwise arrowhead -->
-            <polyline points="4.8 7.5 7.2 10 9.6 8"/>
-            <!-- Clock hands -->
-            <line x1="12" y1="8.5" x2="12" y2="12"/>
-            <line x1="12" y1="12" x2="15" y2="12"/>
+          <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Curved arrow pointing left (undo) -->
+            <polyline points="4 10 1 7 4 4"/>
+            <path d="M1 7h12a7 7 0 0 1 0 14H8"/>
           </svg>
         </div>
       </div>
 
+      <!-- 9. Redo — clear curved arrow pointing right -->
       <div class="dock-item" id="dockRedo" data-tooltip="下一步 (Ctrl+Y)">
         <div class="dock-icon dock-icon--history">
-          <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <!-- Clock circle with gap for CW arrow (mirrored undo) -->
-            <path d="M12 6.5 A5.5 5.5 0 1 1 16.8 10"/>
-            <!-- Clockwise arrowhead -->
-            <polyline points="19.2 7.5 16.8 10 14.4 8"/>
-            <!-- Clock hands -->
-            <line x1="12" y1="8.5" x2="12" y2="12"/>
-            <line x1="12" y1="12" x2="9" y2="12"/>
+          <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.97)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Curved arrow pointing right (redo) -->
+            <polyline points="20 10 23 7 20 4"/>
+            <path d="M23 7H11a7 7 0 1 0 0 14h5"/>
           </svg>
         </div>
       </div>
@@ -749,14 +743,7 @@
         <div class="dock-popup-info">
           <span id="dxfPopupLayerCount">0</span> 個圖層已選擇
         </div>
-        <button class="dock-popup-btn dock-popup-btn--upload" onclick="document.getElementById('fileInput').click()">
-          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
-          </svg>
-          重新上傳 DXF
-        </button>
+        <!-- Upload button removed — upload via sidebar -->
       </div>
     </div>
   </div>
@@ -786,14 +773,7 @@
         <div class="dock-popup-info" id="dockE2kInfo">-</div>
         <div class="dock-popup-divider"></div>
         <div class="dock-popup-section" style="display:flex;gap:6px">
-          <button class="dock-popup-btn dock-popup-btn--upload" style="flex:1" onclick="document.getElementById('e2kFileInput').click()">
-            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="17 8 12 3 7 8" />
-              <line x1="12" y1="3" x2="12" y2="15" />
-            </svg>
-            重新上傳
-          </button>
+          <!-- Upload button removed — upload via sidebar -->
           <button class="dock-popup-btn dock-popup-btn--danger" style="flex:1" onclick="removeE2k(); closeDockE2kPopup();">
             <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="3 6 5 6 21 6" />
@@ -893,8 +873,8 @@
               display: none;
               margin-bottom: 15px;
               padding: 12px 16px;
-              background: #fef3c7;
-              border: 1px solid #fcd34d;
+              background: #623316;
+              border: 1px solid #3e1f09;
               border-radius: 8px;
             ">
           <div style="
@@ -904,21 +884,21 @@
                 margin-bottom: 8px;
               ">
             <span style="font-size: 16px">⚠️</span>
-            <span style="font-weight: 600; color: #92400e">DXF 未指定繪圖單位</span>
+            <span style="font-weight: 600; color: #fff">DXF 未指定繪圖單位</span>
           </div>
-          <div style="font-size: 13px; color: #78350f; margin-bottom: 10px">
+          <div style="font-size: 13px; color: rgba(255,255,255,0.88); margin-bottom: 10px">
             請選擇此 DXF 檔案使用的繪圖單位：
           </div>
           <div style="display: flex; gap: 10px">
-            <button class="btn btn-outline unit-select-btn" style="padding: 8px 20px; flex: 1"
+            <button class="btn btn-outline unit-select-btn" data-unit="4" style="padding: 8px 20px; flex: 1; color: #fff; border-color: rgba(255,255,255,0.45); background: rgba(255,255,255,0.12);"
               onclick="setManualUnit(4)">
               毫米 (mm)
             </button>
-            <button class="btn btn-outline unit-select-btn" style="padding: 8px 20px; flex: 1"
+            <button class="btn btn-outline unit-select-btn" data-unit="5" style="padding: 8px 20px; flex: 1; color: #fff; border-color: rgba(255,255,255,0.45); background: rgba(255,255,255,0.12);"
               onclick="setManualUnit(5)">
               公分 (cm)
             </button>
-            <button class="btn btn-outline unit-select-btn" style="padding: 8px 20px; flex: 1"
+            <button class="btn btn-outline unit-select-btn" data-unit="6" style="padding: 8px 20px; flex: 1; color: #fff; border-color: rgba(255,255,255,0.45); background: rgba(255,255,255,0.12);"
               onclick="setManualUnit(6)">
               公尺 (m)
             </button>
@@ -4385,10 +4365,7 @@
           unitConfirmSection
             .querySelectorAll(".unit-select-btn")
             .forEach((btn) => {
-              btn.classList.remove("selected");
-              btn.style.background = "";
-              btn.style.borderColor = "";
-              btn.style.color = "";
+              btn.classList.remove("unit-selected");
             });
         } else {
           unitConfirmSection.style.display = "none";
@@ -4557,23 +4534,16 @@
         unitConfirmSection
           .querySelectorAll(".unit-select-btn")
           .forEach((btn) => {
-            btn.classList.remove("selected");
-            btn.style.background = "";
-            btn.style.borderColor = "";
-            btn.style.color = "";
+            if (parseInt(btn.getAttribute("data-unit")) === unitCode) {
+              btn.classList.add("unit-selected");
+            } else {
+              btn.classList.remove("unit-selected");
+            }
           });
-
-        // 高亮選中的按鈕
-        event.target.classList.add("selected");
-        event.target.style.background = "#4a7c59";
-        event.target.style.borderColor = "#4a7c59";
-        event.target.style.color = "white";
       }
 
       // 更新統計面板的單位顯示
       updateDetectedUnitDisplay();
-
-      showNotification(`繪圖單位已設為 ${unitNames[unitCode]}`, "success");
     }
 
     // 更新偵測單位顯示
@@ -10076,18 +10046,18 @@
       const handlers = {
         dockThemeToggle: () => { toggleDarkMode(); updateDockStates(); },
         dockDxfLayer: () => {
+          // Upload removed — always open layer management (upload via sidebar)
           if (state.permanentLayers.length > 0) {
             openLayerSelectModal(state.allLayers);
-          } else {
-            document.getElementById('fileInput').click();
           }
+          // If no DXF loaded yet, do nothing (user should upload via sidebar)
         },
         dockE2kStructure: () => {
+          // Upload removed — always open E2K control popup (upload via sidebar)
           if (state.e2kId) {
             toggleDockE2kPopup();
-          } else {
-            document.getElementById('e2kFileInput').click();
           }
+          // If no E2K loaded yet, do nothing (user should upload via sidebar)
         },
         dockCenterlines: () => { toggleCenterlinesFromToolbar(); updateDockStates(); },
         dockIdPoints: () => { toggleIdPointsFromToolbar(); updateDockStates(); },
@@ -10145,7 +10115,7 @@
       });
 
       initDockMagnification();
-      initDockAutoHide();
+      // initDockAutoHide(); // Disabled: dock is now persistent (always visible). Re-enable for floating dock.
       updateDockStates();
     }
 
@@ -10451,13 +10421,13 @@
       updateDockStates();
     }
     function hideDockE2kToggle() {
-      // Revert E2K dock icon to upload icon
+      // Revert E2K dock icon to structural frame icon
       const e2kIcon = document.getElementById('dockE2kStructureIcon');
       if (e2kIcon) {
-        e2kIcon.innerHTML = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />';
+        e2kIcon.innerHTML = '<line x1="6" y1="3.5" x2="6" y2="20.5"/><line x1="18" y1="3.5" x2="18" y2="20.5"/><line x1="3.5" y1="5" x2="20.5" y2="5"/><line x1="3.5" y1="12" x2="20.5" y2="12"/><line x1="3.5" y1="19" x2="20.5" y2="19"/><line x1="4" y1="3.5" x2="8" y2="3.5"/><line x1="16" y1="3.5" x2="20" y2="3.5"/>';
       }
       const e2kItem = document.getElementById('dockE2kStructure');
-      if (e2kItem) e2kItem.setAttribute('data-tooltip', '上傳 E2K 結構檔');
+      if (e2kItem) e2kItem.setAttribute('data-tooltip', 'E2K 結構圖');
 
       // Hide popup display controls
       const displayControls = document.getElementById('e2kDisplayControls');
