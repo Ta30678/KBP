@@ -1021,51 +1021,20 @@
 
   <!-- 類型指派對話框 -->
   <div class="modal-overlay" id="assignTypeModal">
-    <div class="modal" style="width: 420px">
+    <div class="modal" style="width: 440px">
       <div class="modal-header">
-        <span class="modal-title">🏷️ 指派類型</span>
+        <span class="modal-title">指派類型</span>
         <button class="modal-close" onclick="closeAssignTypeModal()">
           &times;
         </button>
       </div>
-      <div class="modal-body">
-        <div style="
-              margin-bottom: 16px;
-              font-size: 13px;
-              color: var(--text-secondary);
-            ">
+      <div class="modal-body" style="max-height: 60vh; overflow-y: auto;">
+        <div style="margin-bottom: 16px; font-size: 13px; color: var(--text-secondary);">
           已選取 <strong id="assignTypeCount">0</strong> 個物件
         </div>
-
-        <!-- 現有類型列表 -->
-        <div id="existingTypesList" style="margin-bottom: 16px">
+        <!-- 內建類型手風琴列表 -->
+        <div id="builtinTypesList">
           <!-- 動態生成 -->
-        </div>
-
-        <!-- 新增類型區塊 -->
-        <div style="border-top: 1px solid var(--border-color); padding-top: 16px">
-          <div style="font-size: 13px; font-weight: 600; margin-bottom: 12px">
-            ➕ 建立新類型
-          </div>
-          <div style="display: flex; gap: 10px; align-items: flex-end">
-            <div style="flex: 1">
-              <label style="display: block; font-size: 12px; margin-bottom: 4px">類型名稱</label>
-              <input type="text" class="form-input" id="newTypeName" placeholder="例如：室外牆" style="width: 100%" />
-            </div>
-            <div>
-              <label style="display: block; font-size: 12px; margin-bottom: 4px">顏色</label>
-              <input type="color" id="newTypeColor" value="#E74C3C" style="
-                    width: 50px;
-                    height: 36px;
-                    border: 1px solid var(--border-color);
-                    border-radius: 6px;
-                    cursor: pointer;
-                  " />
-            </div>
-            <button class="btn btn-primary" onclick="createAndAssignType()" style="height: 36px">
-              建立並指派
-            </button>
-          </div>
         </div>
       </div>
       <div class="modal-footer">
@@ -1073,7 +1042,7 @@
           取消
         </button>
         <button class="btn btn-outline" onclick="clearSegmentTypes()" style="color: #ef4444">
-          🗑️ 清除類型
+          清除類型
         </button>
       </div>
     </div>
@@ -7752,6 +7721,13 @@
       if (e.key === "d" || e.key === "D") {
         toggleDarkMode();
       }
+      // Space 鍵觸發指派類型
+      if (e.key === " " || e.code === "Space") {
+        if (activeModals.length === 0 && state.selectedSegments && state.selectedSegments.length > 0) {
+          e.preventDefault();
+          openAssignTypeModal();
+        }
+      }
     }
 
     function findSegmentAtPoint(x, y) {
@@ -9682,26 +9658,47 @@
 
     // ==================== 類型指派功能 ====================
 
+    const BUILTIN_WALL_TYPES = {
+      '\u5916\u7246': {
+        subtypes: [
+          { template: '{XX}cm\u5916\u7246', needsThickness: true, color: '#E74C3C' },
+          { template: '\u5E37\u5E55\u5916\u7246', needsThickness: false, color: '#E67E22' },
+          { template: '{XX}cm\u9023\u7E8C\u58C1', needsThickness: true, color: '#8E44AD' },
+        ]
+      },
+      '\u5167\u7246': {
+        subtypes: [
+          { template: '{XX}cmRC\u5167\u7246(\u6A11\u4E0B)', needsThickness: true, color: '#3498DB' },
+          { template: '{XX}cmRC\u5167\u7246(\u7248\u4E0B)', needsThickness: true, color: '#1ABC9C' },
+          { template: '\u8F15\u9694\u9593', needsThickness: false, color: '#F39C12' },
+          { template: '\u8F15\u8CEA\u704C\u6F3F\u7246', needsThickness: false, color: '#27AE60' },
+        ]
+      },
+      '\u5176\u4ED6': {
+        subtypes: [
+          { template: '\u967D\u53F0\u7246', needsThickness: false, color: '#E91E63' },
+          { template: '{XX}cmRC\u5167\u7246', needsThickness: true, color: '#00BCD4' },
+        ]
+      }
+    };
+
+    // Remember last used thickness per template
+    const _lastThickness = {};
+
     /**
      * 開啟類型指派對話框
      */
     function openAssignTypeModal() {
       if (state.selectedSegments.length === 0) {
-        showNotification("請先選取物件再指派類型", "error");
+        showNotification("\u8ACB\u5148\u9078\u53D6\u7269\u4EF6\u518D\u6307\u6D3E\u985E\u578B", "error");
         return;
       }
 
-      // 更新選取數量
       document.getElementById("assignTypeCount").textContent =
         state.selectedSegments.length;
 
-      // 渲染現有類型列表
-      renderExistingTypesList();
+      renderBuiltinTypesList();
 
-      // 清空新類型輸入
-      document.getElementById("newTypeName").value = "";
-
-      // 顯示對話框
       document.getElementById("assignTypeModal").classList.add("show");
     }
 
@@ -9713,81 +9710,128 @@
     }
 
     /**
-     * 渲染現有類型列表
+     * 渲染內建類型手風琴列表
      */
-    function renderExistingTypesList() {
-      const listEl = document.getElementById("existingTypesList");
+    function renderBuiltinTypesList() {
+      const listEl = document.getElementById("builtinTypesList");
       if (!listEl) return;
 
-      if (state.customTypes.length === 0) {
-        listEl.innerHTML = `
-          <div class="no-types-hint">
-            尚未建立任何類型，請在下方建立新類型
-          </div>
-        `;
-        return;
+      let html = '';
+      let inputIdx = 0;
+
+      // Fix 3: Existing types quick-assign section
+      if (state.customTypes && state.customTypes.length > 0) {
+        html += `<div class="existing-types-section">`;
+        html += `<div class="existing-types-header">\u{1F4CC} \u5DF2\u5EFA\u7ACB\u7684\u985E\u578B</div>`;
+        state.customTypes.forEach((ct) => {
+          html += `<div class="existing-type-row">`;
+          html += `<span class="row-swatch" style="background:${ct.color}"></span>`;
+          html += `<span class="row-label">${ct.name}</span>`;
+          html += `<button class="assign-btn" onclick="assignTypeToSelected(${ct.id})">\u6307\u6D3E</button>`;
+          html += `</div>`;
+        });
+        html += `</div>`;
       }
 
-      // 計算每個類型的物件數量
-      const typeCounts = {};
-      state.segments.forEach((seg) => {
-        if (seg.customTypeId) {
-          typeCounts[seg.customTypeId] =
-            (typeCounts[seg.customTypeId] || 0) + 1;
-        }
-      });
+      for (const [catName, catData] of Object.entries(BUILTIN_WALL_TYPES)) {
+        html += `<div class="type-category">`;
+        html += `<div class="type-category-header" onclick="toggleTypeCategory(this)">`;
+        html += `<span class="arrow">\u25BC</span>`;
+        html += `<span>${catName}</span>`;
+        html += `</div>`;
+        html += `<div class="type-category-body">`;
 
-      listEl.innerHTML = state.customTypes
-        .map(
-          (type) => `
-        <div class="type-option">
-          <div class="color-swatch" style="background: ${type.color};"></div>
-          <span class="type-name">${type.name}</span>
-          <span class="type-count">${typeCounts[type.id] || 0} 個物件</span>
-          <button class="assign-btn" onclick="assignTypeToSelected(${type.id
-            })">指派</button>
-        </div>
-      `,
-        )
-        .join("");
+        catData.subtypes.forEach((st) => {
+          const id = 'thickness_' + (inputIdx++);
+          html += `<div class="type-row">`;
+          html += `<span class="row-swatch" style="background:${st.color}"></span>`;
+          if (st.needsThickness) {
+            const lastVal = _lastThickness[st.template] || 15;
+            html += `<input type="number" class="thickness-input" id="${id}" min="1" max="100" value="${lastVal}">`;
+            const labelText = st.template.replace('{XX}', '');
+            html += `<span class="row-label">${labelText}</span>`;
+          } else {
+            html += `<span class="row-label">${st.template}</span>`;
+          }
+          const stJson = JSON.stringify(st).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+          html += `<button class="assign-btn" onclick="assignBuiltinType(&quot;${catName}&quot;, ${stJson}, '${id}')">`;
+          html += '\u6307\u6D3E</button>';
+          html += `</div>`;
+        });
+
+        // Add custom type input in the "其他" category
+        if (catName === '\u5176\u4ED6') {
+          html += `<div class="custom-type-divider">\u2500\u2500 \u81EA\u8A02\u985E\u578B \u2500\u2500</div>`;
+          html += `<div class="custom-type-row">`;
+          html += `<input type="text" class="custom-type-input" id="customTypeNameInput" placeholder="\u8F38\u5165\u540D\u7A31...">`;
+          html += `<button class="assign-btn" onclick="assignCustomType()">\u6307\u6D3E</button>`;
+          html += `</div>`;
+        }
+
+        html += `</div></div>`;
+      }
+
+      listEl.innerHTML = html;
     }
 
     /**
-     * 建立新類型並指派給選取的物件
+     * 手風琴展開/收合
      */
-    function createAndAssignType() {
-      const nameInput = document.getElementById("newTypeName");
-      const colorInput = document.getElementById("newTypeColor");
+    function toggleTypeCategory(headerEl) {
+      headerEl.classList.toggle('collapsed');
+      const body = headerEl.nextElementSibling;
+      body.classList.toggle('collapsed');
+    }
 
-      const name = nameInput.value.trim();
+    /**
+     * 從內建類型指派
+     */
+    function assignBuiltinType(category, subtype, thicknessInputId) {
+      let typeName;
+      if (subtype.needsThickness) {
+        const input = document.getElementById(thicknessInputId);
+        const thickness = input ? parseInt(input.value, 10) : 15;
+        if (!thickness || thickness < 1) {
+          showNotification("\u8ACB\u8F38\u5165\u6709\u6548\u7684\u539A\u5EA6", "error");
+          return;
+        }
+        typeName = subtype.template.replace('{XX}', thickness);
+        _lastThickness[subtype.template] = thickness;
+      } else {
+        typeName = subtype.template;
+      }
+
+      const typeColor = subtype.color;
+      findOrCreateTypeAndAssign(typeName, typeColor);
+    }
+
+    /**
+     * 自訂類型指派
+     */
+    function assignCustomType() {
+      const input = document.getElementById('customTypeNameInput');
+      const name = input ? input.value.trim() : '';
       if (!name) {
-        showNotification("請輸入類型名稱", "error");
+        showNotification("\u8ACB\u8F38\u5165\u985E\u578B\u540D\u7A31", "error");
         return;
       }
+      findOrCreateTypeAndAssign(name, '#95A5A6');
+    }
 
-      // 檢查是否已存在同名類型
-      const existing = state.customTypes.find((t) => t.name === name);
-      if (existing) {
-        showNotification(`類型「${name}」已存在，將直接指派`, "info");
-        assignTypeToSelected(existing.id);
-        return;
+    /**
+     * 查找或建立類型，然後指派
+     */
+    function findOrCreateTypeAndAssign(name, color) {
+      let existing = state.customTypes.find((t) => t.name === name);
+      if (!existing) {
+        existing = {
+          id: ++state.customTypeIdCounter,
+          name: name,
+          color: color,
+        };
+        state.customTypes.push(existing);
       }
-
-      // 建立新類型
-      const newType = {
-        id: ++state.customTypeIdCounter,
-        name: name,
-        color: colorInput.value,
-      };
-      state.customTypes.push(newType);
-
-      // 指派給選取的物件
-      assignTypeToSelected(newType.id);
-
-      showNotification(
-        `已建立類型「${name}」並指派給 ${state.selectedSegments.length} 個物件`,
-        "success",
-      );
+      assignTypeToSelected(existing.id);
     }
 
     /**

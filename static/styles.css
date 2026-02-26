@@ -1808,6 +1808,177 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
 .type-option .assign-btn:hover {
   background: var(--primary-dark);
 }
+/* ==================== Existing Types Quick Assign ==================== */
+.existing-types-section {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-primary);
+}
+.existing-types-header {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  padding: 0 4px;
+}
+.existing-type-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  transition: background var(--transition-fast);
+}
+.existing-type-row:hover {
+  background: var(--bg-tertiary);
+}
+.existing-type-row .row-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  border: 1px solid rgba(0,0,0,0.15);
+}
+.existing-type-row .row-label {
+  flex: 1;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.existing-type-row .assign-btn {
+  padding: 3px 12px;
+  font-size: 12px;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+  flex-shrink: 0;
+}
+.existing-type-row .assign-btn:hover {
+  background: var(--primary-dark);
+}
+/* ==================== Builtin Type Accordion ==================== */
+.type-category {
+  margin-bottom: 8px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.type-category-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--bg-secondary);
+  cursor: pointer;
+  user-select: none;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background var(--transition-fast);
+}
+.type-category-header:hover {
+  background: var(--bg-tertiary);
+}
+.type-category-header .arrow {
+  display: inline-block;
+  width: 16px;
+  font-size: 12px;
+  transition: transform 0.2s ease;
+  color: var(--text-secondary);
+}
+.type-category-header.collapsed .arrow {
+  transform: rotate(-90deg);
+}
+.type-category-body {
+  padding: 6px 10px 10px;
+  transition: max-height 0.25s ease;
+  overflow: hidden;
+}
+.type-category-body.collapsed {
+  display: none;
+}
+.type-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  transition: background var(--transition-fast);
+}
+.type-row:hover {
+  background: var(--bg-tertiary);
+}
+.type-row .row-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  border: 1px solid rgba(0,0,0,0.15);
+}
+.type-row .row-label {
+  flex: 1;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.type-row .assign-btn {
+  padding: 3px 12px;
+  font-size: 12px;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+  flex-shrink: 0;
+}
+.type-row .assign-btn:hover {
+  background: var(--primary-dark);
+}
+.thickness-input {
+  width: 48px;
+  height: 28px;
+  padding: 0 4px;
+  text-align: center;
+  font-size: 13px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color var(--transition-fast);
+}
+.thickness-input:focus {
+  border-color: var(--primary);
+}
+.custom-type-divider {
+  margin: 10px 0 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-primary);
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+.custom-type-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+}
+.custom-type-row .custom-type-input {
+  flex: 1;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 13px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  outline: none;
+}
+.custom-type-row .custom-type-input:focus {
+  border-color: var(--primary);
+}
 /* ==================== Merge Panel ==================== */
 .merge-panel {
   background: var(--bg-primary);
