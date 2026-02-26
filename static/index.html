@@ -3273,9 +3273,15 @@
       canvas.addEventListener("wheel", handleWheel, { passive: false });
       canvas.addEventListener("contextmenu", handleContextMenu);
 
-      // ESC 鍵事件（移除取消 E2K 選取的邏輯，保留給其他功能如果需要）
+      // ESC 鍵取消 E2K 選取 (不影響 DOCK 視窗的顯示設定)
       document.addEventListener("keydown", (e) => {
-        // if (e.key === "Escape") { ... }
+        if (e.key === "Escape") {
+          if (state.e2kSelectedStories.size > 0) {
+            state.e2kSelectedStories.clear();
+            state.e2kDragState = null;
+            render();
+          }
+        }
       });
 
       // 當滑鼠離開 canvas 時重置狀態
