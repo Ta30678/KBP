@@ -1288,7 +1288,8 @@
       // ========== E2K 多樓層顯示與拖曳 ==========
       e2kAllStoryElements: {},     // { storyName: { beams: [], columns: [], grids: [] } }
       e2kStoryOffsets: {},          // { storyName: { dx: number, dy: number } } — 各樓層世界座標偏移
-      e2kSelectedStories: new Set(), // 已選取的樓層名稱集合
+      e2kVisibleStories: new Set(), // DOCK 視窗選擇顯示的樓層集合
+      e2kSelectedStories: new Set(), // 畫布上 CTRL+點選 高亮的樓層集合 (可用於拖曳)
       e2kDragState: null,           // { isDragging, startWorldX, startWorldY, storyOffsetSnapshots }
       e2kHoveredStory: null,        // 滑鼠懸停的樓層名稱
       _ctrlBoxSelect: false,        // 標記：目前框選為 E2K 模式
@@ -3272,15 +3273,9 @@
       canvas.addEventListener("wheel", handleWheel, { passive: false });
       canvas.addEventListener("contextmenu", handleContextMenu);
 
-      // ESC 鍵取消 E2K 選取
+      // ESC 鍵事件（移除取消 E2K 選取的邏輯，保留給其他功能如果需要）
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") {
-          if (state.e2kSelectedStories.size > 0) {
-            state.e2kSelectedStories.clear();
-            state.e2kDragState = null;
-            render();
-          }
-        }
+        // if (e.key === "Escape") { ... }
       });
 
       // 當滑鼠離開 canvas 時重置狀態
@@ -3390,6 +3385,7 @@
         state.e2kFilename = data.filename;
         state.e2kAllStoryElements = {};
         state.e2kStoryOffsets = {};
+        state.e2kVisibleStories = new Set();
         state.e2kSelectedStories = new Set();
         state.e2kDragState = null;
         state.e2kHoveredStory = null;
@@ -3416,24 +3412,20 @@
         );
         await Promise.all(loadPromises);
 
-        // 向下相容：將預設樓層的資料也放到舊的 state 中（預設取最底層）
-        const storyRenderOrder = getE2kStoryRenderOrder();
-        if (data.stories.length > 0) {
-          const firstStory = storyRenderOrder[0] || data.stories[0].name;
-          const firstData = state.e2kAllStoryElements[firstStory];
-          if (firstData) {
-            state.e2kBeams = firstData.beams;
-            state.e2kColumns = firstData.columns;
-            state.e2kSelectedStory = firstStory;
-          }
-        }
-
-        // 重新計算 E2K 佈局（固定倍率 + 多樓層左側堆疊）
+        // 改成：上傳後先不顯示在 Canvas 上
+        state.e2kSelectedStory = null;
+        state.e2kBeams = [];
+        state.e2kColumns = [];
+        state.e2kGrids = data.grids; // 軸線可以保留
+        
+        // 重新計算 E2K 佈局
         computeE2kCorrectionFactor();
 
-        // 填充樓層選擇器
+        // 填充樓層選擇器 (Dock Popup 的 select 會在 sync 時從這裡拷貝 HTML)
         const select = document.getElementById('e2kStorySelect');
         select.innerHTML = '';
+        select.multiple = true; // 設為多選
+        
         const storiesForUi = [...data.stories].sort(
           (a, b) => (Number(a.elevation) || 0) - (Number(b.elevation) || 0),
         );
@@ -3446,9 +3438,10 @@
           opt.textContent = `${s.name} (H=${s.height}m, 梁:${beamCount}, 柱:${colCount})`;
           select.appendChild(opt);
         });
-        if (state.e2kSelectedStory) {
-          select.value = state.e2kSelectedStory;
-        }
+
+        // 預設將 e2k 設為隱藏 (等到從 dock 視窗關閉時才顯示)
+        document.getElementById('e2kVisibleToggle').checked = true;
+        state.e2kVisible = true;
 
         // 更新資訊顯示
         if (data.stories.length > 0) {
@@ -3459,7 +3452,10 @@
           }
         }
 
-        zoomFit();
+        // 我們不再立刻 zoomFit()，因為目前尚未選定樓層。我們會在 Dock Popup 關閉時執行發射動畫並 zoomFit
+        // 打開 Dock 選擇視窗，吸引使用者選擇
+        toggleDockE2kPopup();
+
       } catch (err) {
         alert('E2K 上傳錯誤: ' + err.message);
       }
@@ -3469,24 +3465,8 @@
     }
 
     function loadE2kStoryElements(storyName) {
-      // 資料已在 handleE2kFileSelect 中全部載入，此處僅更新側邊欄顯示
-      state.e2kSelectedStory = storyName;
-      const selectedOffset = state.e2kStoryOffsets[storyName];
-      if (selectedOffset) {
-        state.e2kOffsetX = selectedOffset.dx;
-        state.e2kOffsetY = selectedOffset.dy;
-      }
-      const storyData = state.e2kAllStoryElements[storyName];
-      if (storyData) {
-        // 向下相容
-        state.e2kBeams = storyData.beams;
-        state.e2kColumns = storyData.columns;
-        document.getElementById('e2kInfo').textContent =
-          `${storyName} | 梁: ${storyData.beams.length} | 柱: ${storyData.columns.length} | 軸線: ${(storyData.grids || state.e2kGrids).length}`;
-      }
-      // Sync dock popup info
-      updateDockE2kInfo();
-      scheduleRender();
+      // 若為多選，我們不依賴這單一載入。讓 submit/close 邏輯處理多選情況
+      console.log('e2k story selection changed in sidebar to:', storyName);
     }
 
     async function removeE2k() {
@@ -3511,6 +3491,7 @@
       state.e2kOffsetY = 0;
       state.e2kAllStoryElements = {};
       state.e2kStoryOffsets = {};
+      state.e2kVisibleStories = new Set();
       state.e2kSelectedStories = new Set();
       state.e2kDragState = null;
       state.e2kHoveredStory = null;
@@ -3530,9 +3511,27 @@
       const cf = state.e2kCorrectionFactor || 1.0;
       const ox = state.e2kOffsetX || 0;
       const oy = state.e2kOffsetY || 0;
+
+      let worldX = xMeters * cf + ox;
+      let worldY = yMeters * cf + oy;
+
+      // 如果正在播放動畫，從 Dock 中間位置發射
+      if (state.e2kAnimationProgress !== undefined && state.e2kAnimationProgress < 1.0) {
+        // 先計算目前畫布的中心 (X軸) 與 Dock (Y底部) 的世界座標做為發射點
+        const dockWorldX = (canvas.width / 2 - state.panX) / state.zoom;
+        const dockWorldY = -(state.panY) / state.zoom; // Y對應到底端(螢幕 minY 是最高Y，螢幕 maxY 是 0YWorld)
+        // 注意螢幕Y = canvas.height - (worldY * zoom + panY)
+        // 所以螢幕最下方的 y = canvas.height
+        // 故 worldY = (canvas.height - (canvas.height) - panY) / zoom = -panY / zoom
+
+        const p = state.e2kAnimationProgress;
+        worldX = dockWorldX + (worldX - dockWorldX) * p;
+        worldY = dockWorldY + (worldY - dockWorldY) * p;
+      }
+
       return {
-        x: (xMeters * cf + ox) * state.zoom + state.panX,
-        y: canvas.height - ((yMeters * cf + oy) * state.zoom + state.panY)
+        x: worldX * state.zoom + state.panX,
+        y: canvas.height - (worldY * state.zoom + state.panY)
       };
     }
 
@@ -3544,7 +3543,14 @@
         ]),
       );
 
-      return Object.keys(state.e2kAllStoryElements).sort((storyA, storyB) => {
+      // 只渲染有被選擇顯示(由DOCK控制)的樓層。如果集合為空，回傳空陣列。
+      // (向下相容：若沒有使用 Set 選擇，但有 state.e2kSelectedStory，則渲染該單一樓層)
+      let storiesToRender = Array.from(state.e2kVisibleStories);
+      if (storiesToRender.length === 0 && state.e2kSelectedStory) {
+        storiesToRender = [state.e2kSelectedStory];
+      }
+
+      return storiesToRender.sort((storyA, storyB) => {
         const metaA = storyMetaByName.get(storyA);
         const metaB = storyMetaByName.get(storyB);
         const elevationA = metaA ? metaA.elevation : 0;
@@ -3616,76 +3622,93 @@
       };
     }
 
-    function computeE2kInitialLayout() {
-      const storyOrder = getE2kStoryRenderOrder();
-      if (storyOrder.length === 0) {
+    // 更新計算 E2K 佈局的邏輯，改為「選取的樓層由高到低往下排列」
+    function computeE2kInitialLayout(selectedStories = []) {
+      if (selectedStories.length === 0) {
         state.e2kStoryOffsets = {};
-        state.e2kOffsetX = 0;
-        state.e2kOffsetY = 0;
         return;
       }
 
+      // 依照樓層高度排序（由高到低）
+      const storyMetaByName = new Map(
+        state.e2kStories.map((story) => [
+          story.name,
+          { elevation: Number(story.elevation) || 0 },
+        ]),
+      );
+
+      const sortedStories = [...selectedStories].sort((a, b) => {
+        const ea = storyMetaByName.get(a)?.elevation || 0;
+        const eb = storyMetaByName.get(b)?.elevation || 0;
+        return eb - ea; // 高的在前
+      });
+
       const cf = state.e2kCorrectionFactor || 1.0;
-      const targetRightX = -5.0; // 全部放在 x=0 左側
       const storyBoundsMap = {};
       let maxStoryHeight = 0;
-
-      storyOrder.forEach((storyName) => {
+      
+      sortedStories.forEach((storyName) => {
         const bounds = getStoryBounds(state.e2kAllStoryElements[storyName]);
-        if (!bounds) return;
-        storyBoundsMap[storyName] = bounds;
-        maxStoryHeight = Math.max(maxStoryHeight, bounds.height * cf);
+        if (bounds) {
+          storyBoundsMap[storyName] = bounds;
+          maxStoryHeight = Math.max(maxStoryHeight, bounds.height * cf);
+        }
       });
 
-      const verticalGap = Math.max(maxStoryHeight * 0.2, 2.0);
+      const verticalGap = Math.max(maxStoryHeight * 0.1, 1.0); // 留一點空隙
 
-      // 先計算總堆疊高度
-      let totalStackHeight = 0;
-      storyOrder.forEach((storyName) => {
+      // 第一階段：計算互相對齊的相對偏移量，由 Y=0 向下排
+      let currentTopY = 0; 
+      const relativeOffsets = {};
+
+      sortedStories.forEach((storyName) => {
         const bounds = storyBoundsMap[storyName];
         if (!bounds) return;
-        totalStackHeight += bounds.height * cf + verticalGap;
+
+        // X 置中：bounds 中心對齊 0
+        const cx = (bounds.minX + bounds.maxX) / 2 * cf;
+        const dx = -cx; 
+        
+        // Y 對齊：讓 bounds 最頂部 (maxY) 對齊 currentTopY
+        const maxY = bounds.maxY * cf;
+        const dy = currentTopY - maxY;
+        
+        relativeOffsets[storyName] = { dx, dy };
+        
+        // 更新下一個樓層的 TopY (當前樓層的 minY - gap)
+        const minY = bounds.minY * cf;
+        currentTopY = (minY + dy) - verticalGap;
       });
-      totalStackHeight -= verticalGap; // 最後一層不需要間距
 
-      // 計算視窗頂部的世界座標，讓堆疊從頂部開始向下排列
-      // screenY = canvas.height - (worldY * zoom + panY)
-      // 視窗頂部 screenY=20（留 20px 邊距） → worldY_top = (canvas.height - 20 - panY) / zoom
-      const topWorldY = (canvas.height - 20 - state.panY) / state.zoom;
+      const totalHeight = -currentTopY - verticalGap; // 扣除最後多減的 gap
+      const stackCenterY = -totalHeight / 2;
 
-      // 讓最頂層的最高點對齊視窗頂部
-      let currentBottomY = topWorldY - totalStackHeight;
+      // 第二階段：計算目前螢幕正中央對應的世界座標
+      // e2kToScreen x = (worldX) * state.zoom + state.panX => worldX = (x - panX) / zoom
+      // e2kToScreen y = canvas.height - (worldY * state.zoom + state.panY) => worldY = (canvas.height - y - panY) / zoom
+      const viewCenterX = (canvas.width / 2 - state.panX) / state.zoom;
+      const viewCenterY = (canvas.height / 2 - state.panY) / state.zoom;
+
+      const shiftX = viewCenterX; // 因為原本中心在 x=0
+      const shiftY = viewCenterY - stackCenterY; // 平移 Y 讓堆疊中心對齊螢幕中心
+
       const nextOffsets = {};
-
-      storyOrder.forEach((storyName) => {
-        const bounds = storyBoundsMap[storyName];
-        if (!bounds) return;
-
-        const dx = targetRightX - bounds.maxX * cf;
-        const dy = currentBottomY - bounds.minY * cf;
-        nextOffsets[storyName] = { dx, dy };
-
-        const placedTopY = bounds.maxY * cf + dy;
-        currentBottomY = placedTopY + verticalGap;
+      sortedStories.forEach((storyName) => {
+        if (!relativeOffsets[storyName]) return;
+        nextOffsets[storyName] = {
+          dx: relativeOffsets[storyName].dx + shiftX,
+          dy: relativeOffsets[storyName].dy + shiftY
+        };
       });
 
       state.e2kStoryOffsets = nextOffsets;
-
-      const activeStoryName =
-        (state.e2kSelectedStory && nextOffsets[state.e2kSelectedStory] && state.e2kSelectedStory) ||
-        storyOrder[0];
-      const activeOffset = nextOffsets[activeStoryName] || { dx: 0, dy: 0 };
-      state.e2kOffsetX = activeOffset.dx;
-      state.e2kOffsetY = activeOffset.dy;
     }
 
     /**
      * 計算 E2K 位置參數
      * - 校正因子固定 1.0（E2K 與 DXF 都以公尺顯示）
-     * - 所有樓層排列在 (0,0) 左側，由下往上且不重疊
      */
     function computeE2kCorrectionFactor() {
-      // 單樓層舊狀態回填到多樓層容器，避免歷史流程失效
       if (
         Object.keys(state.e2kAllStoryElements).length === 0 &&
         (state.e2kBeams.length > 0 || state.e2kColumns.length > 0)
@@ -3699,7 +3722,7 @@
       }
 
       state.e2kCorrectionFactor = 1.0;
-      computeE2kInitialLayout();
+      // 這裡先不計算佈局，等使用者決定樓層後再呼叫 computeE2kInitialLayout
     }
 
     function drawE2kGridsForStory(storyName, grids) {
@@ -7118,6 +7141,7 @@
               startClientY: e.clientY,
               hitStory: e2kHit.storyName,
               storyOffsetSnapshots: snapshots,
+              historyBeforeSnapshot: captureTrackableActionSnapshot(),
             };
             return;
           }
@@ -7247,6 +7271,17 @@
         return;
       }
 
+      if (e.target !== canvas) {
+        if (state.hoveredSegment || state.hoveredCenterline) {
+          state.hoveredSegment = null;
+          state.hoveredCenterline = null;
+          hideSegmentTooltip();
+          hideOverlapPopup();
+          render();
+        }
+        return;
+      }
+
       // 懸停偵測（位移閾值：移動超過 3px 才重新掃描，避免靜止抖動觸發 O(n) 線性搜尋）
       const _movedPx = Math.abs(x - _lastHoverX) + Math.abs(y - _lastHoverY);
       if (_movedPx < _HOVER_PX_THRESHOLD) return;
@@ -7361,6 +7396,12 @@
             state.e2kOffsetX = state.e2kStoryOffsets[state.e2kSelectedStory].dx;
             state.e2kOffsetY = state.e2kStoryOffsets[state.e2kSelectedStory].dy;
           }
+          // 記錄移動軌跡
+          recordTrackableAction(
+            "moveE2kStory",
+            state.e2kDragState.historyBeforeSnapshot,
+            captureTrackableActionSnapshot()
+          );
         } else {
           // 沒有拖曳（單純點擊）：取消該樓層的選取
           state.e2kSelectedStories.delete(state.e2kDragState.hitStory);
@@ -8499,6 +8540,7 @@
       deleteStatFromSidebar: "刪除側邊欄紀錄",
       deleteStatFromProject: "刪除專案紀錄",
       deleteProject: "刪除專案",
+      moveE2kStory: "拖曳 E2K 物件",
     };
 
     function getTrackableActionLabel(actionType) {
@@ -8526,6 +8568,9 @@
           statsNameModal && statsNameModal.classList.contains("show"),
         ),
         statsNameInputValue: statsNameInput ? statsNameInput.value : "",
+        e2kStoryOffsets: deepCloneHistoryState(state.e2kStoryOffsets || {}),
+        e2kOffsetX: state.e2kOffsetX || 0,
+        e2kOffsetY: state.e2kOffsetY || 0,
       };
     }
 
@@ -8543,6 +8588,10 @@
       state.savedStats = deepCloneHistoryState(snapshot.savedStats || []);
       state.projects = deepCloneHistoryState(snapshot.projects || state.projects || []);
       state.statsIdCounter = snapshot.statsIdCounter || 0;
+
+      state.e2kStoryOffsets = snapshot.e2kStoryOffsets ? deepCloneHistoryState(snapshot.e2kStoryOffsets) : {};
+      state.e2kOffsetX = snapshot.e2kOffsetX || 0;
+      state.e2kOffsetY = snapshot.e2kOffsetY || 0;
 
       saveStateToStorage();
       renderSidebar();
@@ -10442,9 +10491,15 @@
       const sidebarSelect = document.getElementById('e2kStorySelect');
       if (!dockSelect || !sidebarSelect) return;
       dockSelect.innerHTML = sidebarSelect.innerHTML;
-      if (state.e2kSelectedStory) {
-        dockSelect.value = state.e2kSelectedStory;
-      }
+      
+      // 改成可滾動的多選選單
+      dockSelect.multiple = true;
+      dockSelect.size = Math.min(Math.max(sidebarSelect.options.length, 4), 10);
+      
+      // 復原選取狀態
+      Array.from(dockSelect.options).forEach(opt => {
+        opt.selected = state.e2kVisibleStories.has(opt.value);
+      });
     }
 
     // Update E2K info display in dock popup
@@ -10473,6 +10528,7 @@
       const popup = document.getElementById('dockDxfPopup');
       if (popup) popup.classList.remove('visible');
     }
+
     function toggleDockE2kPopup() {
       const popup = document.getElementById('dockE2kPopup');
       if (!popup) return;
@@ -10485,9 +10541,68 @@
         updateDockE2kInfo();
       }
     }
+
     function closeDockE2kPopup() {
       const popup = document.getElementById('dockE2kPopup');
-      if (popup) popup.classList.remove('visible');
+      if (!popup || !popup.classList.contains('visible')) return;
+      
+      popup.classList.remove('visible');
+
+      if (!state.e2kId) return;
+
+      const dockSelect = document.getElementById('dockE2kStorySelect');
+      const selectedOptions = Array.from(dockSelect.selectedOptions).map(opt => opt.value);
+      
+      if (selectedOptions.length === 0) {
+        state.e2kVisibleStories.clear();
+        render();
+        return;
+      }
+
+      // 若選取的樓層與之前相同，則不需重新計算與播放動畫
+      let isSame = selectedOptions.length === state.e2kVisibleStories.size &&
+                   selectedOptions.every(opt => state.e2kVisibleStories.has(opt));
+                   
+      if (isSame) {
+        return;
+      }
+
+      state.e2kVisibleStories = new Set(selectedOptions);
+
+      // 1. 計算新的版面配置
+      computeE2kInitialLayout(selectedOptions);
+
+      // 3. 開始播放發射動畫 
+      playE2kShootAnimation(selectedOptions);
+    }
+
+    function playE2kShootAnimation(selectedStories) {
+      state.e2kAnimation = {
+        startTime: window.performance.now(),
+        duration: 800, // 800ms 動畫
+      };
+
+      const animate = (time) => {
+        if (!state.e2kAnimation) return;
+
+        let progress = (time - state.e2kAnimation.startTime) / state.e2kAnimation.duration;
+        if (progress >= 1) {
+          progress = 1;
+          state.e2kAnimation = null;
+          state.e2kAnimationProgress = undefined;
+        } else {
+          // ease-out cubic => motion / skill reference
+          state.e2kAnimationProgress = 1 - Math.pow(1 - progress, 3);
+        }
+
+        render();
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        }
+      };
+      
+      requestAnimationFrame(animate);
     }
 
     // Floating info helpers

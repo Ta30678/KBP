@@ -2592,10 +2592,12 @@ def serve_excel_icon():
 
 # ==================== E2K 結構圖 API ====================
 
+from app.data.e2k_database import e2k_db
+import uuid
+
 @app.route('/api/upload-e2k', methods=['POST'])
 def upload_e2k():
-    """上傳並解析 E2K 結構檔案"""
-    global e2k_id_counter
+    """上傳並解析 E2K 結構檔案，將資訊儲存在專門儲存E2K資訊的DATABASE"""
 
     if 'file' not in request.files:
         return jsonify({"success": False, "error": "沒有選擇檔案"}), 400
@@ -2616,37 +2618,43 @@ def upload_e2k():
         parser = E2KParser(filepath)
         parser.parse()
 
-        e2k_id_counter += 1
-        e2k_id = str(e2k_id_counter)
-        e2k_sessions[e2k_id] = {
-            'parser': parser,
-            'filename': file.filename
-        }
+        e2k_id = str(uuid.uuid4())
+        
+        stories = parser.get_stories()
+        grids = parser.get_grids()
+        
+        elements_by_story = {}
+        for story in stories:
+            elements_by_story[story['name']] = parser.get_elements_for_story(story['name'])
+
+        e2k_db.save_e2k(e2k_id, file.filename, stories, grids, elements_by_story)
 
         return jsonify({
             "success": True,
             "data": {
                 "e2k_id": e2k_id,
                 "filename": file.filename,
-                "stories": parser.get_stories(),
-                "grids": parser.get_grids()
+                "stories": stories,
+                "grids": grids
             }
         })
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         return jsonify({"success": False, "error": f"E2K 解析失敗: {str(e)}"}), 500
 
 
 @app.route('/api/e2k/<e2k_id>/stories', methods=['GET'])
 def get_e2k_stories(e2k_id):
     """取得 E2K 樓層列表"""
-    session = e2k_sessions.get(e2k_id)
-    if not session:
-        return jsonify({"success": False, "error": "E2K session 不存在"}), 404
+    info = e2k_db.get_e2k_info(e2k_id)
+    if not info:
+        return jsonify({"success": False, "error": "E2K 此紀錄不存在"}), 404
 
     return jsonify({
         "success": True,
         "data": {
-            "stories": session['parser'].get_stories()
+            "stories": info['stories']
         }
     })
 
@@ -2654,15 +2662,14 @@ def get_e2k_stories(e2k_id):
 @app.route('/api/e2k/<e2k_id>/elements', methods=['GET'])
 def get_e2k_elements(e2k_id):
     """取得指定樓層的梁柱軸線資料"""
-    session = e2k_sessions.get(e2k_id)
-    if not session:
-        return jsonify({"success": False, "error": "E2K session 不存在"}), 404
-
     story = request.args.get('story')
     if not story:
         return jsonify({"success": False, "error": "請指定樓層名稱 (story 參數)"}), 400
 
-    elements = session['parser'].get_elements_for_story(story)
+    elements = e2k_db.get_e2k_elements(e2k_id, story)
+    if elements is None:
+        return jsonify({"success": False, "error": f"找不到 {story} 的結構資料"}), 404
+
     return jsonify({
         "success": True,
         "data": elements
@@ -2671,11 +2678,9 @@ def get_e2k_elements(e2k_id):
 
 @app.route('/api/e2k/<e2k_id>', methods=['DELETE'])
 def delete_e2k(e2k_id):
-    """移除 E2K session"""
-    if e2k_id in e2k_sessions:
-        del e2k_sessions[e2k_id]
-        return jsonify({"success": True, "data": {"message": "E2K session 已移除"}})
-    return jsonify({"success": False, "error": "E2K session 不存在"}), 404
+    """移除 E2K 紀錄"""
+    e2k_db.delete_e2k(e2k_id)
+    return jsonify({"success": True, "data": {"message": "E2K session 已移除"}})
 
 
 if __name__ == '__main__':
