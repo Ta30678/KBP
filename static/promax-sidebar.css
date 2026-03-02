@@ -39,7 +39,7 @@
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 40ms ease;
 }
 
 .sidebar-add-btn:hover {
@@ -76,7 +76,7 @@
   padding: 8px 12px;
   border-radius: 10px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 40ms ease;
   user-select: none;
   background: transparent;
 }
@@ -172,7 +172,7 @@
   cursor: pointer;
   color: #ef4444;
   flex-shrink: 0;
-  transition: background 0.15s ease;
+  transition: background 40ms ease;
   padding: 0;
   margin-left: auto;
 }
@@ -193,7 +193,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 40ms ease;
   position: relative;
   /* Timeline line connector */
 }
@@ -235,7 +235,7 @@
 .recent-item:hover .recent-icon-dot {
   background: var(--apple-blue);
   transform: scale(1.2);
-  transition: all 0.2s ease;
+  transition: all 40ms ease;
 }
 
 .recent-date {
@@ -378,7 +378,7 @@
   border-radius: 10px;
   font-size: 14px;
   color: var(--text-primary);
-  transition: all 0.2s;
+  transition: all 40ms ease;
 }
 
 .project-search-bar input:focus {
@@ -399,7 +399,7 @@
   justify-content: center;
   cursor: pointer;
   color: var(--text-secondary);
-  transition: all 0.2s;
+  transition: all 40ms ease;
 }
 
 .project-close-btn:hover {
@@ -425,7 +425,7 @@
   align-items: center;
   padding: 16px 32px;
   border-bottom: 1px solid rgba(0, 0, 0, 0.04);
-  transition: background 0.2s;
+  transition: background 40ms ease;
   cursor: default;
 }
 
@@ -587,7 +587,7 @@
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 0.15s ease;
+  transition: background 40ms ease;
 }
 
 .sidebar-new-project-confirm {
@@ -619,7 +619,7 @@
   background: var(--apple-fill-secondary);
   color: var(--text-primary);
   transform: rotate(45deg);
-  transition: transform 0.2s ease, background 0.2s ease;
+  transition: transform 40ms ease, background 40ms ease;
 }
 
 /* ==================== Recent Items - Claude.ai Flat Style ==================== */
@@ -644,7 +644,7 @@
   padding: 7px 10px;
   border-radius: 10px;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 40ms ease;
   gap: 8px;
   min-width: 0;
 }
@@ -713,14 +713,14 @@
   cursor: pointer;
   color: var(--text-muted);
   flex-shrink: 0;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 40ms ease, color 40ms ease;
   padding: 0;
 }
 
 .recent-item-expand-btn svg {
   width: 14px;
   height: 14px;
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 40ms ease;
 }
 
 .recent-item-expand-btn:hover {
@@ -746,7 +746,7 @@
   cursor: pointer;
   color: var(--text-muted, #9ca3af);
   flex-shrink: 0;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 40ms ease, color 40ms ease;
   padding: 0;
 }
 
@@ -772,7 +772,7 @@
   cursor: pointer;
   color: var(--text-muted, #9ca3af);
   flex-shrink: 0;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 40ms ease, color 40ms ease;
   padding: 0;
 }
 
@@ -800,7 +800,7 @@
   justify-content: center;
   flex-shrink: 0;
   cursor: pointer;
-  transition: background 180ms cubic-bezier(0.22, 0.82, 0.24, 1), color 180ms;
+  transition: background 40ms ease, color 40ms ease;
 }
 
 #projectDetailModal .project-record-move-btn svg {
@@ -959,7 +959,7 @@ body.dark-mode .move-popup-item:hover {
   cursor: pointer;
   color: #ef4444;
   flex-shrink: 0;
-  transition: background 0.15s ease;
+  transition: background 40ms ease;
   padding: 0;
 }
 
@@ -984,7 +984,7 @@ body.dark-mode .move-popup-item:hover {
   cursor: pointer;
   color: #ef4444;
   flex-shrink: 0;
-  transition: background 0.15s ease;
+  transition: background 40ms ease;
   padding: 0;
   margin-left: auto;
 }
@@ -1293,7 +1293,7 @@ body.dark-mode .sidebar .sidebar-logo-text {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 40ms ease;
 }
 
 .sidebar-close-btn:hover {
@@ -1325,7 +1325,7 @@ body.dark-mode .sidebar-close-btn:hover {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 40ms ease;
   padding: 0;
 }
 
@@ -1350,7 +1350,7 @@ body.dark-mode .sidebar-excel-btn:hover {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.2s ease;
+  transition: background 40ms ease;
   padding: 0;
 }
 
@@ -1442,7 +1442,7 @@ body.dark-mode .sidebar-add-btn.is-open {
 body .project-item,
 body.dark-mode .project-item {
   border-radius: 12px;
-  transition: background 220ms cubic-bezier(0.22, 0.82, 0.24, 1), transform 220ms cubic-bezier(0.22, 0.82, 0.24, 1);
+  transition: background 40ms ease, transform 40ms ease;
 }
 
 body .project-item:hover,
@@ -1644,7 +1644,7 @@ body.dark-mode .sidebar-new-project-cancel:hover {
   border: 1px solid #d4cdbf;
   background: #efe8da;
   color: #85796a;
-  transition: all 220ms cubic-bezier(0.22, 0.82, 0.24, 1);
+  transition: all 40ms ease;
 }
 
 #projectDetailModal .project-close-btn:hover {
@@ -1679,7 +1679,7 @@ body.dark-mode .sidebar-new-project-cancel:hover {
 #projectDetailModal .project-record-row {
   cursor: pointer;
   border-bottom: 1px solid #e7e0d4;
-  transition: background 180ms cubic-bezier(0.22, 0.82, 0.24, 1);
+  transition: background 40ms ease;
 }
 
 #projectDetailModal .project-record-row:last-child {
@@ -1737,7 +1737,7 @@ body.dark-mode .sidebar-new-project-cancel:hover {
   justify-content: center;
   flex-shrink: 0;
   cursor: pointer;
-  transition: background 180ms cubic-bezier(0.22, 0.82, 0.24, 1);
+  transition: background 40ms ease;
 }
 
 #projectDetailModal .project-record-delete-btn svg {
@@ -1903,7 +1903,7 @@ body.dark-mode .sidebar-new-project-cancel:hover {
   justify-content: center;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.25, 0.1, 0.25, 1);
+  transition: all 40ms ease;
   border: 1px solid transparent; 
   background: transparent;
   position: relative;
@@ -1964,7 +1964,7 @@ body.dark-mode .mini-sidebar-logo:hover {
   justify-content: center;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 40ms ease;
 }
 
 .mini-sidebar-item:hover {
@@ -2107,7 +2107,7 @@ body.dark-mode .mini-popup-close:hover {
   justify-content: center;
   color: #7d7466;
   font-size: 13px;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 40ms ease, color 40ms ease;
 }
 
 .mini-popup-close:hover {
@@ -2148,7 +2148,7 @@ body.dark-mode .mini-popup-close:hover {
   padding: 2px 5px;
   border-radius: 4px;
   line-height: 1;
-  transition: background 0.15s ease;
+  transition: background 40ms ease;
 }
 
 .mini-popup-clear:hover {
@@ -2178,7 +2178,7 @@ body.dark-mode .mini-popup-close:hover {
   gap: 10px;
   padding: 9px 14px;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 40ms ease;
   font-size: 14px;
   color: #2f2a22;
 }
@@ -2227,7 +2227,7 @@ body.dark-mode .mini-popup-close:hover {
   cursor: pointer;
   color: #2f2a22;
   font-size: 13px;
-  transition: background 0.15s ease;
+  transition: background 40ms ease;
 }
 
 .mini-popup-result-item:hover {
@@ -2396,7 +2396,7 @@ body.dark-mode .mini-popup-close:hover {
   align-items: center;
   justify-content: center;
   color: #7d7466;
-  transition: all 0.18s ease;
+  transition: all 40ms ease;
 }
 
 .mini-popup-proj-close:hover {

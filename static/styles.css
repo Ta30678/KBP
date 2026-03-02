@@ -107,6 +107,7 @@
   --radius-full: 9999px;
   /* ===== Transitions ===== */
   --transition-fast: 150ms ease;
+  --transition-hover: 40ms ease;
   --transition-normal: 200ms ease;
   --transition-slow: 300ms ease;
   --transition-spring: 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -507,7 +508,7 @@ h6 {
   font-weight: 500;
   letter-spacing: -0.01em;
   cursor: pointer;
-  transition: all 280ms cubic-bezier(0.25, 0.1, 0.25, 1);
+  transition: all 40ms ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -685,7 +686,7 @@ h6 {
   color: var(--apple-blue);
   border-radius: 10px;
   cursor: pointer;
-  transition: all 280ms ease;
+  transition: all 40ms ease;
   box-shadow:
     0 0.5px 2px rgba(0, 0, 0, 0.03),
     inset 0 1px 1px rgba(255, 255, 255, 0.5),
@@ -710,7 +711,7 @@ h6 {
   font-size: 15.6px;
   background: rgba(255, 255, 255, 0.5);
   color: var(--text-primary);
-  transition: all 200ms ease;
+  transition: all 40ms ease;
   box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.5);
 }
 .search-box input::placeholder {
@@ -761,7 +762,7 @@ h6 {
   padding: 8px 10px;
   border-radius: 10px;
   cursor: pointer;
-  transition: all 200ms ease;
+  transition: all 40ms ease;
   margin-bottom: 1px;
   border: none;
 }
@@ -1040,7 +1041,7 @@ h6 {
   justify-content: center;
   font-size: var(--text-lg);
   color: rgba(255, 255, 255, 0.7);
-  transition: all 200ms ease;
+  transition: all 40ms ease;
 }
 .tool-btn:hover {
   background: rgba(255, 255, 255, 0.12);
@@ -1303,7 +1304,7 @@ h6 {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all var(--transition-fast);
+  transition: all var(--transition-hover);
 }
 .modal-close:hover {
   background: var(--danger);
@@ -1492,7 +1493,7 @@ h6 {
   cursor: pointer;
   font-size: var(--text-sm);
   color: var(--text-primary);
-  transition: background var(--transition-fast);
+  transition: background var(--transition-hover);
 }
 .context-menu-item:hover {
   background: var(--bg-tertiary);
@@ -1646,7 +1647,7 @@ h6 {
   color: var(--warning-light);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
-  transition: background var(--transition-fast);
+  transition: background var(--transition-hover);
 }
 .overlap-popup-close:hover {
   background: rgba(245, 158, 11, 0.2);
@@ -1662,7 +1663,7 @@ h6 {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  transition: background var(--transition-fast);
+  transition: background var(--transition-hover);
 }
 .overlap-item:hover {
   background: var(--bg-tertiary);
@@ -1674,7 +1675,7 @@ h6 {
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border-primary);
   cursor: pointer;
-  transition: background var(--transition-fast);
+  transition: background var(--transition-hover);
 }
 .layer-select-item:hover {
   background: var(--bg-tertiary);
@@ -1779,7 +1780,7 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
   border: 1px solid var(--border-primary);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: all var(--transition-hover);
   margin-bottom: var(--space-2);
 }
 .type-option:hover {
@@ -1806,7 +1807,7 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
   border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: background var(--transition-fast);
+  transition: background var(--transition-hover);
 }
 .type-option .assign-btn:hover {
   background: var(--primary-dark);
@@ -1828,7 +1829,7 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
   user-select: none;
   font-size: 14px;
   font-weight: 600;
-  transition: background var(--transition-fast);
+  transition: background var(--transition-hover);
 }
 .type-category-header:hover {
   background: var(--bg-tertiary);
@@ -1847,7 +1848,7 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
   cursor: pointer;
   color: var(--text-secondary);
   flex-shrink: 0;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 40ms ease;
   padding: 0;
   margin-left: auto; /* Push to right edge */
 }
@@ -1855,7 +1856,7 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
 .category-toggle-btn svg {
   width: 14px;
   height: 14px;
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 40ms ease;
 }
 
 .category-toggle-btn:hover {
@@ -1891,7 +1892,7 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
   gap: 8px;
   cursor: pointer;
   user-select: none;
-  transition: background var(--transition-fast);
+  transition: background var(--transition-hover);
 }
 
 .template-row:hover {
@@ -1910,7 +1911,7 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
   cursor: pointer;
   color: var(--text-secondary);
   flex-shrink: 0;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 40ms ease;
   padding: 0;
   margin-right: 4px; /* 緊貼 "+" 按鈕左側 */
 }
@@ -1918,7 +1919,7 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
 .template-toggle-btn svg {
   width: 14px;
   height: 14px;
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 40ms ease;
 }
 
 .template-toggle-btn:hover {
@@ -1956,7 +1957,7 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
     0 0.5px 1px rgba(0, 0, 0, 0.03),
     inset 0 1px 2px rgba(255, 255, 255, 0.7),
     inset 0 -1px 2px rgba(0, 0, 0, 0.03);
-  transition: all 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  transition: all 40ms ease;
 }
 
 .add-instance-btn svg {
@@ -2043,7 +2044,7 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
   padding: 8px 12px;
   gap: 8px;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 40ms ease;
 }
 
 .instance-row:hover {
@@ -2122,7 +2123,7 @@ body.dark-mode .layer-wall-thickness-inline::placeholder {
   cursor: pointer;
   color: #ef4444;
   opacity: 0.8;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 40ms ease;
   flex-shrink: 0;
   padding: 0;
 }
@@ -2846,7 +2847,11 @@ body.dark-mode .dock-separator {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: all 250ms cubic-bezier(0.22, 0.82, 0.24, 1);
+  transition:
+    opacity 250ms cubic-bezier(0.22, 0.82, 0.24, 1),
+    visibility 250ms cubic-bezier(0.22, 0.82, 0.24, 1),
+    transform 250ms cubic-bezier(0.22, 0.82, 0.24, 1);
+  will-change: opacity, transform;
 }
 .dock-popup.visible {
   opacity: 1;
@@ -2898,7 +2903,7 @@ body.dark-mode .dock-separator {
   font-size: 13px;
   color: #444;
   cursor: pointer;
-  transition: all 150ms ease;
+  transition: all 40ms ease;
 }
 .dock-popup-btn:hover {
   background: rgba(255, 255, 255, 0.9);
@@ -3084,7 +3089,7 @@ body.dark-mode .dock-popup-select {
   color: inherit;
   cursor: pointer;
   opacity: 0.5;
-  transition: all 0.15s;
+  transition: all 40ms ease;
 }
 
 .btn-icon-action:hover {
@@ -3262,7 +3267,7 @@ body.dark-mode .dock-popup-select {
   color: inherit;
   cursor: pointer;
   opacity: 0.5;
-  transition: all 0.15s;
+  transition: all 40ms ease;
 }
 
 .stat-action-btn:hover {

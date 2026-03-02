@@ -3241,7 +3241,7 @@
 
       // Canvas 事件
       canvas.addEventListener("mousedown", handleMouseDown);
-      document.addEventListener("mousemove", handleMouseMove);
+      document.addEventListener("mousemove", handleMouseMove, { passive: true });
       document.addEventListener("mouseup", handleMouseUp);
       canvas.addEventListener("wheel", handleWheel, { passive: false });
       canvas.addEventListener("contextmenu", handleContextMenu);
@@ -7159,6 +7159,19 @@
     }
 
     function handleMouseMove(e) {
+      // 快速跳過：當滑鼠不在 canvas 上且無拖曳操作時，跳過所有昂貴計算
+      // 修復彈跳視窗（modal）內欄位反白跟不上滑鼠的卡頓問題
+      if (e.target !== canvas && !state.isDragging && !state.isMiddleMousePanning && !state.e2kDragState && !state.isBoxSelecting) {
+        if (state.hoveredSegment || state.hoveredCenterline) {
+          state.hoveredSegment = null;
+          state.hoveredCenterline = null;
+          hideSegmentTooltip();
+          hideOverlapPopup();
+          scheduleRender();
+        }
+        return;
+      }
+
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
@@ -7247,17 +7260,6 @@
       if (state.isBoxSelecting) {
         state.boxSelectCurrent = { x: e.clientX, y: e.clientY };
         render(); // render() 內部已經呼叫 drawSelectionRect()，無需重複呼叫
-        return;
-      }
-
-      if (e.target !== canvas) {
-        if (state.hoveredSegment || state.hoveredCenterline) {
-          state.hoveredSegment = null;
-          state.hoveredCenterline = null;
-          hideSegmentTooltip();
-          hideOverlapPopup();
-          render();
-        }
         return;
       }
 
@@ -11062,7 +11064,7 @@
           container.classList.add('dock-visible');
           clearTimeout(hideTimer);
         }
-      });
+      }, { passive: true });
 
       container.addEventListener('mouseleave', () => {
         hideTimer = setTimeout(() => {
