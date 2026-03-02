@@ -15,96 +15,106 @@
 - **Typography scale**: xs=12px, sm=13px, base=14px, lg=16px, xl=18px, 2xl=24px, 3xl=30px
 - **Transitions**: `--transition-fast` (150ms), `--transition-normal` (200ms), `--transition-slow` (300ms), `--transition-spring` (300ms spring)
 - **Apple spring transitions**: `--apple-spring` (500ms), `--apple-spring-fast` (350ms), `--apple-ease` (300ms)
+- **Dark mode tokens** (redefined in `body.dark-mode`): `--bg-primary: #1e1a16`, `--bg-secondary: #2b2620`, `--bg-tertiary: #3d342e`, `--text-primary: #e4e4e7`, `--border-primary: rgba(228,228,231,0.1)`
 
 ## Button Shape System (NOT coherent — established finding)
 
 - `.btn` base: `border-radius: 14px`
 - `.btn-outline` duplicate: `border-radius: 14px` (explicit, redundant)
 - `.quick-btn`: `border-radius: 10px`
-- `.lg-btn` (liquid glass): `border-radius: 50px` (pill — completely different language)
+- `.lg-btn` (liquid glass): `border-radius: 50px` (pill)
 - `.sidebar-new-project-confirm/cancel`: `border-radius: 6px`
 - `.sidebar-add-btn`: `border-radius: 6px`
 - `.project-close-btn`: `border-radius: 50%` (circle)
 - `.dock-popup-btn`: `border-radius: 8px`
 - `.tab-btn`: `border-radius: 10px`
-- **Total distinct button radii: 7 different values across action buttons — no coherent system**
+- **Total distinct button radii: 7 different values — no coherent system**
 
 ## Terra Sidebar Design Anomaly (Established)
 
 - `promax-sidebar.css` introduces `--terra-*` variables (warm beige palette: `#eeece2`, `#bd5d3a`)
-- `body .sidebar` AND `body.dark-mode .sidebar` share the SAME Terra beige gradient in promax-sidebar.css
-- `styles.css` overrides `body.dark-mode .sidebar` with `background: #2b2620 !important` — dark warm brown
-- Result: Dark mode sidebar is dark brown (#2b2620) with the same warm-tone components as light mode — sidebar is the only component with a true "dark" variant; the rest of the UI (modals, notifications) stay light-mode themed
+- Dark mode sidebar is dark brown (#2b2620) via `styles.css` `!important` override
+- Terra sidebar is an intentional design choice — do not re-flag
 
 ## Dark Mode Coverage Gaps (Established)
 
-- `.notification` (toast): uses `--bg-secondary` and `--border-primary` which are light-mode tokens. **No dark override exists.**
-- `.context-menu`: uses `--bg-secondary` (light). **No dark override.**
-- `.segment-tooltip`: uses `--bg-primary` (light). **No dark override.**
-- `.stats-result-card`: `background: white` — **No dark override.**
-- `.move-to-project-dropdown`: `background: white` — dark override exists in styles.css line 2942
-- Loading overlay: hardcoded `background: rgba(15, 23, 42, 0.95)` but `.loading-text` uses `--text-secondary` (light mode value in dark mode context)
-- `unitConfirmSection` (layerSelectModal): inline `background: #fef3c7; color: #92400e; color: #78350f` — **zero dark mode support**, completely baked in light mode
+- `.notification` (toast): no dark override
+- `.context-menu`: no dark override
+- `.segment-tooltip`: no dark override
+- `.stats-result-card`: `background: white` — no dark override
+- `unitConfirmSection`: inline colors `#fef3c7; #92400e; #78350f` — no dark override
+- `.type-category-header` (assignTypeModal): uses `var(--bg-secondary)` = same as `.modal` bg in dark mode → contrast collapse
 
 ## Hardcoded Color Violations in HTML (Modals)
 
-- `layerSelectModal` header div: `background: #f9f9f7; color: #999; border: 1px solid #eee` (line 937)
+- `layerSelectModal` header: `background: #f9f9f7; color: #999; border: 1px solid #eee` (line 937)
 - `layerSelectList` wrapper: `border: 1px solid #eee` (line 944)
 - `layerCalcSettingsModal` table header: `background: #f7f7f5` (line 1108)
-- These elements have no dark mode override and will appear as white/light elements inside the dark-themed modal container
 
 ## Critical `transition: all` Count
 
-- `styles.css`: 22 instances of `transition: all`
-- `promax-sidebar.css`: 11 instances of `transition: all`
-- Total: 33 instances — performance risk (animates layout properties, width, opacity, padding all at once)
+- `styles.css`: 22 instances; `promax-sidebar.css`: 11 instances — 33 total
+- `.btn` uses `transition: all 280ms` — should specify `background, box-shadow, transform` only
 
 ## Border-Radius Fragmentation Count
 
-- Unique values in CSS files (excluding CSS vars): 10px(20), 8px(15), 6px(10), 50%(10), 12px(8), 2px(7), 14px(5), 16px(3), 4px(3), 24px(2), 22px(2), 9px(2), 999px(1), 7px(1), 5px(1), 20px(1)
 - 16 distinct numeric radius values — far exceeds the 5-token scale defined in :root
 
 ## `!important` Overuse (Established)
 
-- Dark mode overrides in `styles.css` lines 2970-3318 use `!important` on virtually every property
-- This is a debt indicator: the cascade was broken (specificity conflicts) requiring forced overrides
-- Count: approximately 80+ `!important` declarations in the dark mode section alone
+- ~80+ `!important` declarations in dark mode section (styles.css lines 2970-3318)
 
-## UX / Intuitiveness Issues (Established)
+## Modal Open/Close Transform Bug (P0 — UNRESOLVED)
 
-- Canvas default mode is dark (black), sidebar is Terra beige — two entirely different aesthetic systems on screen simultaneously with no visual bridge
-- `body.dark-mode` dark mode toggle exists in DOM as `<input id="darkModeSwitch" checked>` but is `display:none` (moved to dock) — creates confusion about which control is canonical
-- `project-detail-placeholder`: English text FIXED to "選擇一筆紀錄以檢視詳情" (P2 #13)
-- Several modal titles use emoji (`📋`, `📊`, `📐`, `🏷️`) which are inconsistent with the otherwise clean glass-morphism design language
-- The dock auto-hides via `dock-trigger` hover zone — this is a discovery problem; users don't know the dock exists
+- `styles.css` lines 1274-1279: closed=`scale(1.235) translateY(10px)`, open=`scale(1.3) translateY(0)`
+- Scale NEVER reaches 1.0 — all modals render 30% oversized in open state
+- Correct values: closed=`scale(0.95) translateY(8px)`, open=`scale(1) translateY(0)`
+
+## assignTypeModal — Critical Architecture Finding (UNRESOLVED)
+
+- `toggleTemplate()` (index.html line 9966) calls `renderBuiltinTypesList()` → `listEl.innerHTML = html` (full DOM rebuild)
+- CSS transitions cannot animate on newly created DOM nodes → template expand/collapse has NO animation
+- ALL mutations (toggleInstanceSelection, deleteTypeInstance, updateInstanceThickness, updateInstanceColor) also call `renderBuiltinTypesList()` → full DOM rebuild on every click
+- `updateInstanceThickness()` causes focus loss on number input (input destroyed and recreated)
+- Category-level accordion (`toggleTypeCategory()`) correctly uses classList.toggle on existing DOM — works fine
+- Template-level accordion uses broken innerHTML rebuild — no smooth animation at any interaction
+
+## Animation Pattern: Class-Toggle vs innerHTML-Rebuild (Architectural Rule)
+
+- CORRECT: `element.classList.toggle('is-expanded')` + CSS `max-height: 0 → 600px` with transition
+- WRONG: `container.innerHTML = rebuildEverything()` — CSS transitions cannot animate newly created nodes
+- Reference correct implementations: `toggleTypeCategory` (category level), `toggleRecentItemExpand` (sidebar)
+- Fix requires: add `data-template-name` attrs to `.template-row`, use DOM querying + classList.toggle
+- Also need to add CSS to `.instance-list`: `overflow: hidden; max-height: 0; transition: max-height 0.25s, opacity 0.2s;`
+
+## `.instance-list` CSS Gap (UNRESOLVED)
+
+- No `overflow: hidden`, no `max-height` transition, no `opacity` transition
+- Collapse direction: instantaneous (no animation at all)
+
+## UX / Intuitiveness Issues
+
+- Several modal titles use emoji (`📋`, `📊`, `📐`, `🏷️`) — inconsistent with glass-morphism design language
+- The dock auto-hides via `dock-trigger` hover zone — discovery problem
 
 ## Font System (FIXED — P2 #11 resolved)
 
-- `--font-sans: "Segoe UI", "Microsoft JhengHei", sans-serif` — the canonical token in `:root`
-- `.lg-modal`, `.lg-modal-title`, `.lg-modal-input`, `.lg-btn` in `index.html` now use `var(--font-sans)` (was hardcoded `'微軟正黑體'`)
-- `"Lora"` remains intentionally in `promax-sidebar.css`: `.sidebar` (line 1249) and `.mini-popup` (line 1941) — both are Terra sidebar cluster components, intentional serif display choice
-- `#projectDetailModal .project-detail-window` in `promax-sidebar.css` changed from `"Lora"` to `var(--font-sans)` — data-records modal should use system font
-- **Result: 2 active font families — `--font-sans` (all UI) and `"Lora"` (Terra sidebar only)**
+- `--font-sans: "Segoe UI", "Microsoft JhengHei", sans-serif` — canonical token
+- `"Lora"` remains intentionally on `.sidebar` and `.mini-popup` — Terra design choice
+- `#projectDetailModal` switched from `"Lora"` to `var(--font-sans)` — do not re-add
 
 ## Modal Close Behavior (FIXED — P2 #12 resolved)
 
-- ESC: handled globally by `handleKeyDown` (line 7481) for all `.modal-overlay.show` and `.project-detail-overlay.show`
-- Backdrop click: was ONLY on `#projectNameModal` (via `onclick="handleProjectNameOverlayClick(event)"`). Fixed by adding a delegated `document.addEventListener("click", ...)` at line 3239 that handles all `.modal-overlay.show` elements generically.
-- `#projectNameModal` uses `is-open` class (not `show`) and has its own handler — explicitly excluded from the generic backdrop handler.
-- All 7 standard modals now support: ESC + backdrop click + explicit close button.
+- All 7 standard modals now support ESC + backdrop click + explicit close button
 
 ## English/Chinese Text (FIXED — P2 #13 resolved)
 
-- `#projectDetailTitle` h2 initial content changed from `"Project Name"` to empty string (JS populates it)
-- `.project-detail-placeholder` text changed from `"Select a record to view details"` to `"選擇一筆紀錄以檢視詳情"`
-- `statsNameModal` "Project" label changed to `"儲存至專案"`
-- Remaining English in source: HTML comments (`<!-- Project records list -->`), JS variable names — NOT user-facing, do not re-flag
+- placeholder, projectDetailTitle, statsNameModal "Project" label — all fixed
 
 ## For Future Audits: Do NOT Re-Flag
 
-- The Terra warm-beige sidebar color is an intentional design choice, not an error
-- The dark canvas + light sidebar coexistence is architectural (sidebar overlays canvas)
-- `display:none` hidden elements in sidebar content are intentional JS compatibility stubs
-- `state.darkMode = true` as default is intentional (dark canvas is primary use context)
-- `"Lora"` font on `.sidebar` and `.mini-popup` is intentional (Terra design language)
-- `"Lora"` on `#projectDetailModal` was removed (P2 #11 fix) — do not re-add
+- Terra warm-beige sidebar color is intentional
+- Dark canvas + light sidebar coexistence is architectural
+- `display:none` elements in sidebar are intentional JS stubs
+- `"Lora"` font on `.sidebar` and `.mini-popup` is intentional
+- English in HTML comments and JS variable names is NOT user-facing

@@ -1041,8 +1041,8 @@
         <button class="btn btn-outline" onclick="closeAssignTypeModal()">
           取消
         </button>
-        <button class="btn btn-outline" onclick="clearSegmentTypes()" style="color: #ef4444">
-          清除類型
+        <button class="btn btn-primary" onclick="confirmTypeAssignment()">
+          確認
         </button>
       </div>
     </div>
@@ -1222,6 +1222,10 @@
       // 新增：自定義類型功能
       customTypes: [], // 使用者定義的類型陣列 [{ id, name, color }]
       customTypeIdCounter: 0, // 類型 ID 計數器
+      // 新增：階層式類型結構
+      typeInstances: {}, // 階層式類型結構 { category: { template: [instances] } }
+      selectedTypeInstances: new Set(), // 對話框中選取的類型實例 ID 集合
+      expandedTemplates: new Set(), // 對話框中展開的模板集合
       // 新增：圖層計算設定 { layerName: { coefficient: 0.5, thicknessThreshold: 0.2 } }
       layerSettings: {},
       // 新增：重疊群組資料
@@ -9686,6 +9690,72 @@
     const _lastThickness = {};
 
     /**
+     * 將舊的 customTypes 結構遷移到新的 typeInstances 階層結構
+     */
+    function migrateToHierarchicalTypes() {
+      if (state.typeInstances && Object.keys(state.typeInstances).length > 0) {
+        return; // 已經遷移過了
+      }
+      if (!state.customTypes || state.customTypes.length === 0) {
+        state.typeInstances = {};
+        return;
+      }
+
+      state.typeInstances = {};
+
+      state.customTypes.forEach(type => {
+        // 嘗試從名稱中提取分類和模板
+        let category = '其他';
+        let templateName = type.name;
+
+        // 匹配模式如 "18cm外牆", "12cmRC內牆(梁下)" 等
+        for (const [catName, catData] of Object.entries(BUILTIN_WALL_TYPES)) {
+          for (const st of catData.subtypes) {
+            if (st.needsThickness) {
+              // 提取厚度並檢查模板是否匹配
+              const match = type.name.match(/^(\d+)(.*)/);
+              if (match) {
+                const [_, thickness, suffix] = match;
+                const expectedSuffix = st.template.replace('{XX}', '');
+                if (suffix === expectedSuffix) {
+                  category = catName;
+                  templateName = st.template;
+                  break;
+                }
+              }
+            } else {
+              // 無厚度類型的精確匹配
+              if (type.name === st.template) {
+                category = catName;
+                templateName = st.template;
+                break;
+              }
+            }
+          }
+        }
+
+        // 創建實例
+        const instance = {
+          id: type.id,
+          color: type.color,
+        };
+
+        // 提取厚度（如果存在）
+        const thicknessMatch = type.name.match(/^(\d+)/);
+        if (thicknessMatch) {
+          instance.thickness = parseInt(thicknessMatch[1], 10);
+        }
+
+        // 添加到實例列表
+        if (!state.typeInstances[category]) state.typeInstances[category] = {};
+        if (!state.typeInstances[category][templateName]) state.typeInstances[category][templateName] = [];
+        state.typeInstances[category][templateName].push(instance);
+      });
+
+      console.log('Migrated customTypes to typeInstances:', state.typeInstances);
+    }
+
+    /**
      * 開啟類型指派對話框
      */
     function openAssignTypeModal() {
@@ -9699,14 +9769,45 @@
 
       renderBuiltinTypesList();
 
-      document.getElementById("assignTypeModal").classList.add("show");
+      // 添加 Enter 鍵處理器
+      const modalEl = document.getElementById("assignTypeModal");
+      const enterHandler = (e) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+          // 檢查焦點是否不在文字輸入框中
+          const activeEl = document.activeElement;
+          if (activeEl && activeEl.tagName !== 'INPUT') {
+            e.preventDefault();
+            confirmTypeAssignment();
+          }
+        }
+      };
+
+      modalEl.addEventListener("keydown", enterHandler);
+
+      // 儲存處理器引用以便清理
+      modalEl._enterHandler = enterHandler;
+
+      modalEl.classList.add("show");
     }
 
     /**
      * 關閉類型指派對話框
      */
     function closeAssignTypeModal() {
-      document.getElementById("assignTypeModal").classList.remove("show");
+      const modalEl = document.getElementById("assignTypeModal");
+
+      // 移除 Enter 鍵處理器
+      if (modalEl._enterHandler) {
+        modalEl.removeEventListener("keydown", modalEl._enterHandler);
+        delete modalEl._enterHandler;
+      }
+
+      // 清除選取
+      if (state.selectedTypeInstances) {
+        state.selectedTypeInstances.clear();
+      }
+
+      modalEl.classList.remove("show");
     }
 
     /**
@@ -9717,61 +9818,225 @@
       if (!listEl) return;
 
       let html = '';
-      let inputIdx = 0;
 
-      // Fix 3: Existing types quick-assign section
-      if (state.customTypes && state.customTypes.length > 0) {
-        html += `<div class="existing-types-section">`;
-        html += `<div class="existing-types-header">\u{1F4CC} \u5DF2\u5EFA\u7ACB\u7684\u985E\u578B</div>`;
-        state.customTypes.forEach((ct) => {
-          html += `<div class="existing-type-row">`;
-          html += `<span class="row-swatch" style="background:${ct.color}"></span>`;
-          html += `<span class="row-label">${ct.name}</span>`;
-          html += `<button class="assign-btn" onclick="assignTypeToSelected(${ct.id})">\u6307\u6D3E</button>`;
-          html += `</div>`;
-        });
-        html += `</div>`;
-      }
-
+      // 渲染每個分類（外牆、內牆、其他）
       for (const [catName, catData] of Object.entries(BUILTIN_WALL_TYPES)) {
+        const isCatCollapsed = state.collapsedCategories && state.collapsedCategories.has(catName);
         html += `<div class="type-category">`;
-        html += `<div class="type-category-header" onclick="toggleTypeCategory(this)">`;
-        html += `<span class="arrow">\u25BC</span>`;
+        html += `<div class="type-category-header${isCatCollapsed ? ' collapsed' : ''}" onclick="toggleTypeCategory(this)">`;
         html += `<span>${catName}</span>`;
+        html += `<button class="category-toggle-btn" onclick="event.stopPropagation(); toggleTypeCategory(this.parentElement);" title="展開/收合">`;
+        html += `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">`;
+        html += `<polyline points="6 9 12 15 18 9"></polyline>`;
+        html += `</svg>`;
+        html += `</button>`;
         html += `</div>`;
+        html += `<div class="type-category-body-grid${isCatCollapsed ? ' collapsed' : ''}">`;
         html += `<div class="type-category-body">`;
 
+        // 渲染每個模板（例如 "18cm外牆"、"帷幕外牆"）
         catData.subtypes.forEach((st) => {
-          const id = 'thickness_' + (inputIdx++);
-          html += `<div class="type-row">`;
-          html += `<span class="row-swatch" style="background:${st.color}"></span>`;
+          const templateName = st.template.replace('{XX}', ''); // 移除佔位符
+          const fullTemplateName = st.needsThickness ? `{XX}${templateName}` : st.template;
+          const isExpanded = state.expandedTemplates.has(fullTemplateName);
+
+          // 模板行："18 cm外牆 [▼] [+]" - 整個區域可點擊展開/收闔
+          const expandedClass = isExpanded ? ' expanded' : '';
+          html += `<div class="template-row${expandedClass}" data-template-name="${fullTemplateName.replace(/"/g, '&quot;')}" onclick="toggleTemplate('${fullTemplateName.replace(/'/g, "\\'")}')">`;
+
+          // 顯示厚度為純文字（如果可用）
           if (st.needsThickness) {
-            const lastVal = _lastThickness[st.template] || 15;
-            html += `<input type="number" class="thickness-input" id="${id}" min="1" max="100" value="${lastVal}">`;
-            const labelText = st.template.replace('{XX}', '');
-            html += `<span class="row-label">${labelText}</span>`;
+            const defaultThickness = _lastThickness[st.template] || 15;
+            html += `<span class="template-label">${defaultThickness}${templateName}</span>`;
           } else {
-            html += `<span class="row-label">${st.template}</span>`;
+            html += `<span class="template-label">${st.template}</span>`;
           }
+
+          // 展開/收闔按鈕（SVG icon） - 緊貼 "+" 左側
+          html += `<button class="template-toggle-btn" onclick="toggleTemplate('${fullTemplateName.replace(/'/g, "\\'")}'); event.stopPropagation();" title="展開/收合">`;
+          html += `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">`;
+          html += `<polyline points="6 9 12 15 18 9"></polyline>`;
+          html += `</svg>`;
+          html += `</button>`;
+
+          // 新增按鈕 - Liquid Glass 風格（SVG icon）
           const stJson = JSON.stringify(st).replace(/'/g, "\\'").replace(/"/g, '&quot;');
-          html += `<button class="assign-btn" onclick="assignBuiltinType(&quot;${catName}&quot;, ${stJson}, '${id}')">`;
-          html += '\u6307\u6D3E</button>';
+          html += `<button class="add-instance-btn" onclick="addTypeInstance('${catName.replace(/'/g, "\\'")}', ${stJson}); event.stopPropagation();" title="新增設定">`;
+          html += `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">`;
+          html += `<line x1="12" y1="5" x2="12" y2="19"></line>`;
+          html += `<line x1="5" y1="12" x2="19" y2="12"></line>`;
+          html += `</svg>`;
+          html += `</button>`;
+          html += `</div>`;
+
+          // 實例列表（常態渲染，以 is-expanded class 控制顯示）
+          const instances = getTypeInstances(catName, fullTemplateName);
+          html += `<div class="instance-list${isExpanded ? ' is-expanded' : ''}">`;
+
+          instances.forEach((inst) => {
+            const isSelected = state.selectedTypeInstances.has(inst.id);
+            const isNew = inst.id === state.lastAddedInstanceId;
+            html += `<div class="instance-row ${isSelected ? 'selected' : ''} ${isNew ? 'instance-row-new' : ''}" data-instance-id="${inst.id}" onclick="toggleInstanceSelection(${inst.id})">`;
+
+            // 複選框指示器
+            html += `<span class="instance-checkbox">${isSelected ? '\u2611' : '\u2610'}</span>`;
+
+            // 顏色選擇器
+            html += `<input type="color" class="instance-color" value="${inst.color}"
+                            onchange="updateInstanceColor(${inst.id}, this.value)"
+                            onclick="event.stopPropagation()">`;
+
+            // 厚度輸入（如適用）
+            if (st.needsThickness) {
+              html += `<div style="display:inline-flex;align-items:center;gap:4px;">
+                         <input type="number" class="instance-thickness" value="${inst.thickness}"
+                                min="1" max="100"
+                                onwheel="event.preventDefault(); const step = Math.sign(event.deltaY) > 0 ? -1 : 1; this.value = Math.max(1, (Number(this.value) || 0) + step); updateInstanceThickness(${inst.id}, this.value)"
+                                onchange="updateInstanceThickness(${inst.id}, this.value)"
+                                onclick="event.stopPropagation()">
+                         <span style="font-size:12px;color:var(--text-secondary);">cm</span>
+                       </div>`;
+            }
+
+            // 標籤
+            const displayName = st.needsThickness ? templateName.replace(/^cm/i, '') : st.template;
+            html += `<span class="instance-label">${displayName}</span>`;
+
+            // 刪除按鈕（SVG icon）
+            html += `<button class="delete-instance-btn" onclick="deleteTypeInstance(${inst.id}); event.stopPropagation();" title="刪除">`;
+            html += `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">`;
+            html += `<polyline points="3 6 5 6 21 6"></polyline>`;
+            html += `<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>`;
+            html += `</svg>`;
+            html += `</button>`;
+            html += `</div>`;
+          });
+
           html += `</div>`;
         });
 
-        // Add custom type input in the "其他" category
+        // 自訂類型輸入（僅在「其他」分類）
         if (catName === '\u5176\u4ED6') {
           html += `<div class="custom-type-divider">\u2500\u2500 \u81EA\u8A02\u985E\u578B \u2500\u2500</div>`;
           html += `<div class="custom-type-row">`;
           html += `<input type="text" class="custom-type-input" id="customTypeNameInput" placeholder="\u8F38\u5165\u540D\u7A31...">`;
-          html += `<button class="assign-btn" onclick="assignCustomType()">\u6307\u6D3E</button>`;
+          html += `<button class="add-instance-btn" onclick="addCustomTypeInstance()" title="新增自訂類型">`;
+          html += `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">`;
+          html += `<line x1="12" y1="5" x2="12" y2="19"></line>`;
+          html += `<line x1="5" y1="12" x2="19" y2="12"></line>`;
+          html += `</svg>`;
+          html += `</button>`;
           html += `</div>`;
         }
 
-        html += `</div></div>`;
+        html += `</div></div></div>`;
       }
 
       listEl.innerHTML = html;
+    }
+
+    /**
+     * 建立單個實例 row DOM 元素（供增量更新使用）
+     */
+    function createInstanceRowElement(instance, subtype, isNew) {
+      const isSelected = state.selectedTypeInstances &&
+                         state.selectedTypeInstances.has(instance.id);
+      const templateName = subtype.template.replace('{XX}', '');
+
+      const row = document.createElement('div');
+      row.className = 'instance-row' +
+                      (isSelected ? ' selected' : '') +
+                      (isNew ? ' instance-row-new' : '');
+      row.dataset.instanceId = String(instance.id);
+      row.onclick = () => toggleInstanceSelection(instance.id);
+
+      // 複選框指示器
+      const checkbox = document.createElement('span');
+      checkbox.className = 'instance-checkbox';
+      checkbox.textContent = isSelected ? '\u2611' : '\u2610';
+      row.appendChild(checkbox);
+
+      // 顏色選擇器
+      const colorInput = document.createElement('input');
+      colorInput.type = 'color';
+      colorInput.className = 'instance-color';
+      colorInput.value = instance.color;
+      colorInput.onchange = (e) => { e.stopPropagation(); updateInstanceColor(instance.id, e.target.value); };
+      colorInput.onclick = (e) => e.stopPropagation();
+      row.appendChild(colorInput);
+
+      // 厚度輸入（如適用）
+      if (subtype.needsThickness) {
+        const thickWrapper = document.createElement('div');
+        thickWrapper.style.display = 'inline-flex';
+        thickWrapper.style.alignItems = 'center';
+        thickWrapper.style.gap = '4px';
+
+        const thicknessInput = document.createElement('input');
+        thicknessInput.type = 'number';
+        thicknessInput.className = 'instance-thickness';
+        thicknessInput.value = instance.thickness;
+        thicknessInput.min = '1';
+        thicknessInput.max = '100';
+        thicknessInput.onchange = (e) => { e.stopPropagation(); updateInstanceThickness(instance.id, e.target.value); };
+        thicknessInput.onclick = (e) => e.stopPropagation();
+        thicknessInput.onwheel = (e) => {
+          e.preventDefault();
+          const step = Math.sign(e.deltaY) > 0 ? -1 : 1;
+          e.target.value = Math.max(1, (Number(e.target.value) || 0) + step);
+          updateInstanceThickness(instance.id, e.target.value);
+        };
+        thickWrapper.appendChild(thicknessInput);
+
+        const unitSpan = document.createElement('span');
+        unitSpan.textContent = 'cm';
+        unitSpan.style.fontSize = '12px';
+        unitSpan.style.color = 'var(--text-secondary)';
+        thickWrapper.appendChild(unitSpan);
+
+        row.appendChild(thickWrapper);
+      }
+
+      // 標籤
+      const label = document.createElement('span');
+      label.className = 'instance-label';
+      label.textContent = subtype.needsThickness
+        ? templateName.replace(/^cm/i, '')
+        : subtype.template;
+      row.appendChild(label);
+
+      // 刪除按鈕
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'delete-instance-btn';
+      deleteBtn.title = '\u522A\u9664';
+      deleteBtn.onclick = (e) => { e.stopPropagation(); deleteTypeInstance(instance.id); };
+      deleteBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
+      row.appendChild(deleteBtn);
+
+      return row;
+    }
+
+    /**
+     * 查找實例的上下文資訊（分類、模板名、subtype 定義等）
+     */
+    function findInstanceContext(instanceId) {
+      for (const [category, templates] of Object.entries(state.typeInstances || {})) {
+        for (const [tmplName, instances] of Object.entries(templates)) {
+          const index = instances.findIndex(inst => inst.id === instanceId);
+          if (index !== -1) {
+            let subtype = null;
+            for (const [catName, catData] of Object.entries(BUILTIN_WALL_TYPES)) {
+              const found = catData.subtypes.find(st => st.template === tmplName);
+              if (found) { subtype = found; break; }
+            }
+            if (!subtype) {
+              subtype = { template: tmplName, needsThickness: false, color: '#95A5A6' };
+            }
+            return { category, templateName: tmplName, subtype, instance: instances[index], instances, index };
+          }
+        }
+      }
+      return null;
     }
 
     /**
@@ -9779,8 +10044,277 @@
      */
     function toggleTypeCategory(headerEl) {
       headerEl.classList.toggle('collapsed');
-      const body = headerEl.nextElementSibling;
-      body.classList.toggle('collapsed');
+      const grid = headerEl.nextElementSibling; // .type-category-body-grid
+      const isNowCollapsed = grid.classList.toggle('collapsed');
+      if (!state.collapsedCategories) state.collapsedCategories = new Set();
+      const catName = headerEl.querySelector('span').textContent.trim();
+      if (isNowCollapsed) {
+        state.collapsedCategories.add(catName);
+      } else {
+        state.collapsedCategories.delete(catName);
+      }
+    }
+
+    /**
+     * 取得模板的實例列表
+     */
+    function getTypeInstances(category, templateName) {
+      if (!state.typeInstances) state.typeInstances = {};
+      if (!state.typeInstances[category]) state.typeInstances[category] = {};
+      if (!state.typeInstances[category][templateName]) state.typeInstances[category][templateName] = [];
+      return state.typeInstances[category][templateName];
+    }
+
+    /**
+     * 切換模板展開/收合
+     */
+    function toggleTemplate(templateName) {
+      if (!state.expandedTemplates) state.expandedTemplates = new Set();
+
+      if (state.expandedTemplates.has(templateName)) {
+        state.expandedTemplates.delete(templateName);
+      } else {
+        state.expandedTemplates.add(templateName);
+      }
+
+      const nowExpanded = state.expandedTemplates.has(templateName);
+      // 找到現有 DOM 節點，以 classList.toggle 驅動 CSS transition
+      const templateRow = Array.from(document.querySelectorAll('.template-row'))
+        .find(r => r.dataset.templateName === templateName);
+      if (templateRow) {
+        templateRow.classList.toggle('expanded', nowExpanded);
+        const instanceList = templateRow.nextElementSibling;
+        if (instanceList && instanceList.classList.contains('instance-list')) {
+          instanceList.classList.toggle('is-expanded', nowExpanded);
+        }
+      }
+    }
+
+    /**
+     * 新增類型實例到模板下
+     */
+    function addTypeInstance(category, subtype) {
+      const templateName = subtype.template;
+
+      // 生成實例資料
+      const instance = {
+        id: ++state.customTypeIdCounter,
+        color: subtype.color,
+      };
+
+      if (subtype.needsThickness) {
+        const defaultThickness = _lastThickness[subtype.template] || 15;
+        instance.thickness = defaultThickness;
+      }
+
+      // 添加到實例列表
+      const instances = getTypeInstances(category, templateName);
+      instances.push(instance);
+
+      // 自動展開模板
+      if (!state.expandedTemplates) state.expandedTemplates = new Set();
+      const wasExpanded = state.expandedTemplates.has(templateName);
+      state.expandedTemplates.add(templateName);
+
+      // 自動選取新實例
+      if (!state.selectedTypeInstances) state.selectedTypeInstances = new Set();
+      state.selectedTypeInstances.add(instance.id);
+
+      // --- 增量 DOM 更新（不做全量重建） ---
+      const templateRow = document.querySelector(
+        `.template-row[data-template-name="${templateName.replace(/"/g, '\\"')}"]`
+      );
+      if (!templateRow) {
+        // Fallback: DOM 找不到就全量重建
+        state.lastAddedInstanceId = instance.id;
+        renderBuiltinTypesList();
+        state.lastAddedInstanceId = null;
+        return;
+      }
+
+      const instanceList = templateRow.nextElementSibling;
+      if (!instanceList || !instanceList.classList.contains('instance-list')) {
+        state.lastAddedInstanceId = instance.id;
+        renderBuiltinTypesList();
+        state.lastAddedInstanceId = null;
+        return;
+      }
+
+      // 標記 template row 為展開狀態
+      templateRow.classList.add('expanded');
+
+      // 建立新 row 並插入
+      const row = createInstanceRowElement(instance, subtype, true);
+      instanceList.appendChild(row);
+
+      // 觸發展開動畫（如果之前是收合的）
+      if (!wasExpanded) {
+        // 強制瀏覽器先計算收合狀態的 layout
+        void instanceList.offsetHeight;
+        requestAnimationFrame(() => {
+          instanceList.classList.add('is-expanded');
+        });
+      }
+    }
+
+    /**
+     * 新增自訂類型實例
+     */
+    function addCustomTypeInstance() {
+      const input = document.getElementById('customTypeNameInput');
+      const name = input ? input.value.trim() : '';
+      if (!name) {
+        showNotification("\u8ACB\u8F38\u5165\u985E\u578B\u540D\u7A31", "error");
+        return;
+      }
+
+      const instance = {
+        id: ++state.customTypeIdCounter,
+        color: '#95A5A6',
+      };
+
+      const instances = getTypeInstances('\u5176\u4ED6', name);
+      instances.push(instance);
+
+      if (!state.expandedTemplates) state.expandedTemplates = new Set();
+      const wasExpanded = state.expandedTemplates.has(name);
+      state.expandedTemplates.add(name);
+
+      if (!state.selectedTypeInstances) state.selectedTypeInstances = new Set();
+      state.selectedTypeInstances.add(instance.id);
+
+      input.value = '';
+
+      // --- 增量 DOM 更新 ---
+      const templateRow = document.querySelector(
+        `.template-row[data-template-name="${name.replace(/"/g, '\\"')}"]`
+      );
+
+      if (templateRow) {
+        const instanceList = templateRow.nextElementSibling;
+        if (instanceList && instanceList.classList.contains('instance-list')) {
+          const customSubtype = { template: name, needsThickness: false, color: '#95A5A6' };
+          const row = createInstanceRowElement(instance, customSubtype, true);
+          instanceList.appendChild(row);
+          templateRow.classList.add('expanded');
+          if (!wasExpanded) {
+            void instanceList.offsetHeight;
+            requestAnimationFrame(() => {
+              instanceList.classList.add('is-expanded');
+            });
+          }
+          return;
+        }
+      }
+
+      // 新自訂模板名稱或 DOM 找不到：全量重建
+      state.lastAddedInstanceId = instance.id;
+      renderBuiltinTypesList();
+      state.lastAddedInstanceId = null;
+    }
+
+    /**
+     * 切換實例選取狀態
+     */
+    function toggleInstanceSelection(instanceId) {
+      if (!state.selectedTypeInstances) state.selectedTypeInstances = new Set();
+
+      if (state.selectedTypeInstances.has(instanceId)) {
+        state.selectedTypeInstances.delete(instanceId);
+      } else {
+        state.selectedTypeInstances.add(instanceId);
+      }
+
+      // 增量 DOM 更新：只切換該 row 的 class 和 checkbox 文字
+      const isSelected = state.selectedTypeInstances.has(instanceId);
+      const row = document.querySelector(`.instance-row[data-instance-id="${instanceId}"]`);
+      if (row) {
+        row.classList.toggle('selected', isSelected);
+        const checkbox = row.querySelector('.instance-checkbox');
+        if (checkbox) {
+          checkbox.textContent = isSelected ? '\u2611' : '\u2610';
+        }
+      }
+    }
+
+    /**
+     * 刪除類型實例
+     */
+    function deleteTypeInstance(instanceId) {
+      // 從所有分類中尋找並移除實例
+      for (const [category, templates] of Object.entries(state.typeInstances || {})) {
+        for (const [templateName, instances] of Object.entries(templates)) {
+          const index = instances.findIndex(inst => inst.id === instanceId);
+          if (index !== -1) {
+            instances.splice(index, 1);
+
+            // 從選取中移除
+            if (state.selectedTypeInstances) {
+              state.selectedTypeInstances.delete(instanceId);
+            }
+
+            // 增量 DOM 更新：播放退出動畫後移除
+            const row = document.querySelector(`.instance-row[data-instance-id="${instanceId}"]`);
+            if (row) {
+              row.classList.add('instance-row-exit');
+              row.addEventListener('animationend', () => {
+                row.remove();
+                // 如果實例清空，收合模板
+                if (instances.length === 0) {
+                  state.expandedTemplates.delete(templateName);
+                  const templateRow = document.querySelector(
+                    `.template-row[data-template-name="${templateName.replace(/"/g, '\\"')}"]`
+                  );
+                  if (templateRow) {
+                    templateRow.classList.remove('expanded');
+                    const instList = templateRow.nextElementSibling;
+                    if (instList && instList.classList.contains('instance-list')) {
+                      instList.classList.remove('is-expanded');
+                    }
+                  }
+                }
+              }, { once: true });
+            }
+            return;
+          }
+        }
+      }
+    }
+
+    /**
+     * 更新實例顏色
+     */
+    function updateInstanceColor(instanceId, newColor) {
+      // 尋找實例並更新顏色
+      for (const templates of Object.values(state.typeInstances || {})) {
+        for (const instances of Object.values(templates)) {
+          const inst = instances.find(i => i.id === instanceId);
+          if (inst) {
+            inst.color = newColor;
+            return;
+          }
+        }
+      }
+    }
+
+    /**
+     * 更新實例厚度
+     */
+    function updateInstanceThickness(instanceId, newThickness) {
+      const thickness = parseInt(newThickness, 10);
+      if (!thickness || thickness < 1) return;
+
+      // 尋找實例並更新厚度
+      for (const templates of Object.values(state.typeInstances || {})) {
+        for (const instances of Object.values(templates)) {
+          const inst = instances.find(i => i.id === instanceId);
+          if (inst) {
+            inst.thickness = thickness;
+            renderBuiltinTypesList(); // 重新渲染以更新標籤
+            return;
+          }
+        }
+      }
     }
 
     /**
@@ -9816,6 +10350,74 @@
         return;
       }
       findOrCreateTypeAndAssign(name, '#95A5A6');
+    }
+
+    /**
+     * 確認並套用選取的類型指派
+     */
+    function confirmTypeAssignment() {
+      if (!state.selectedTypeInstances || state.selectedTypeInstances.size === 0) {
+        showNotification("\u8ACB\u9078\u64C7\u81F3\u5C11\u4E00\u500B\u985E\u578B", "error");
+        return;
+      }
+
+      if (state.selectedSegments.length === 0) {
+        showNotification("\u6C92\u6709\u9078\u53D6\u7684\u7269\u4EF6", "error");
+        return;
+      }
+
+      // 尋找所有選取的實例
+      const selectedInstances = [];
+      for (const [category, templates] of Object.entries(state.typeInstances || {})) {
+        for (const [templateName, instances] of Object.entries(templates)) {
+          instances.forEach(inst => {
+            if (state.selectedTypeInstances.has(inst.id)) {
+              selectedInstances.push({
+                ...inst,
+                category,
+                templateName,
+              });
+            }
+          });
+        }
+      }
+
+      // 使用第一個選取的實例指派給所有選取的線段
+      // （如果選取了多個實例，使用第一個作為主要實例）
+      const primaryInstance = selectedInstances[0];
+
+      // 從模板和實例建立類型名稱
+      const typeName = primaryInstance.thickness
+        ? `${primaryInstance.thickness}${primaryInstance.templateName.replace('{XX}', '')}`
+        : primaryInstance.templateName;
+
+      // 指派給線段
+      const updatedIds = new Set();
+      state.selectedSegments.forEach((seg) => {
+        seg.customTypeId = primaryInstance.id;
+        seg.customTypeName = typeName;
+        seg.customTypeColor = primaryInstance.color;
+        updatedIds.add(String(seg.id));
+      });
+
+      // 同步 allSegments
+      (state.allSegments || []).forEach((seg) => {
+        if (updatedIds.has(String(seg.id))) {
+          seg.customTypeId = primaryInstance.id;
+          seg.customTypeName = typeName;
+          seg.customTypeColor = primaryInstance.color;
+        }
+      });
+
+      // 清除選取並關閉
+      state.selectedTypeInstances.clear();
+      closeAssignTypeModal();
+      render();
+
+      showNotification(
+        `\u5DF2\u5C07 ${state.selectedSegments.length} \u500B\u7269\u4EF6\u6307\u6D3E\u70BA\u300C${typeName}\u300D`,
+        "success"
+      );
     }
 
     /**
@@ -10732,6 +11334,10 @@
   <!-- Fix Scripts -->
   <script>
     document.addEventListener('DOMContentLoaded', () => {
+      // ==================== 資料遷移 ====================
+      // 遷移舊的 customTypes 到新的 typeInstances 結構
+      migrateToHierarchicalTypes();
+
       // ==================== Sidebar Toggle Logic ====================
       // ==================== Sidebar Toggle Logic ====================
       const closeBtn = document.getElementById('sidebarCloseBtn');

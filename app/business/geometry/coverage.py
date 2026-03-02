@@ -3,7 +3,16 @@
 find_wall_coverage_along_centerline, apply_pacman_stop_conditions 等函式
 """
 import math
+import builtins
 from typing import Tuple, Optional, List, Dict
+
+def safe_print(*args, **kwargs):
+    try:
+        builtins.print(*args, **kwargs)
+    except (BrokenPipeError, OSError, ValueError, UnicodeError):
+        pass
+
+print = safe_print
 
 from .primitives import (
     point_distance,
