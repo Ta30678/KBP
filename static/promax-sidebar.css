@@ -1074,6 +1074,40 @@ body.dark-mode .move-popup-item:hover {
   flex-shrink: 0;
 }
 
+/* 外牆/內牆/其他 區段標題列 */
+.recent-stats-section-row td {
+  padding: 5px 8px 3px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary, #6b7280);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid #e5e7eb;
+  background: var(--bg-section-header, #f9fafb);
+}
+
+body.dark-mode .recent-stats-section-row td {
+  background: rgba(255,255,255,0.03);
+  border-bottom-color: rgba(255,255,255,0.08);
+}
+
+/* 可點擊的圖層名稱 */
+.recent-stats-layer-name {
+  cursor: pointer;
+  border-radius: 3px;
+  padding: 1px 3px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.recent-stats-layer-name:hover {
+  background: rgba(189, 93, 58, 0.08);
+  color: var(--terra-accent, #bd5d3a);
+}
+
+body.dark-mode .recent-stats-layer-name:hover {
+  background: rgba(189, 93, 58, 0.15);
+}
+
 .recent-stats-summary-row {
   display: flex;
   justify-content: space-between;
@@ -2518,4 +2552,53 @@ body.dark-mode #projectDetailModal .project-close-btn {
 body.dark-mode #projectDetailModal .project-close-btn:hover {
   background: #718096;
   color: #e2e8f0;
+}
+
+/* ==================== Inline Rename ==================== */
+.project-name[title],
+.recent-item-name[title],
+.category-name[title],
+.project-record-title[title] {
+  cursor: text;
+}
+
+.inline-rename-input {
+  font-family: inherit;
+  border: 1.5px solid var(--terra-accent, #bd5d3a);
+  border-radius: 5px;
+  background: var(--bg-primary, #fff);
+  color: var(--terra-text, #3e2c1e);
+  padding: 1px 4px;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(189, 93, 58, 0.18);
+  min-width: 40px;
+  max-width: 100%;
+}
+
+.project-name .inline-rename-input,
+.inline-rename-input.project-rename {
+  font-size: 23px;
+  font-weight: 500;
+  flex: 1;
+  width: 100%;
+}
+
+.inline-rename-input.recent-rename {
+  font-size: 23px;
+  font-weight: 450;
+  flex: 1;
+  width: 100%;
+}
+
+.inline-rename-input.category-rename {
+  font-size: inherit;
+  font-weight: inherit;
+  width: 100%;
+}
+
+body.dark-mode .inline-rename-input {
+  background: #2d3748;
+  color: #e2e8f0;
+  border-color: #bd5d3a;
+  box-shadow: 0 0 0 2px rgba(189, 93, 58, 0.25);
 }

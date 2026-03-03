@@ -37,5 +37,8 @@
     "filesystem",
     "sqlite"
   ],
-  "outputStyle": "default"
+  "outputStyle": "default",
+  "enabledPlugins": {
+    "ralph-wiggum@claude-code-plugins": true
+  }
 }

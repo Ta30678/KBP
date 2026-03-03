@@ -509,6 +509,22 @@ class DatabaseManager:
         row = cursor.fetchone()
         return dict(row) if row else None
     
+    def update_project(self, project_id: int, **kwargs) -> bool:
+        """更新專案資訊"""
+        allowed_fields = ['name', 'source_file', 'notes']
+        updates = {k: v for k, v in kwargs.items() if k in allowed_fields and v is not None}
+        if not updates:
+            return False
+        set_clause = ', '.join(f"{k} = ?" for k in updates)
+        values = list(updates.values()) + [project_id]
+        cursor = self.conn.cursor()
+        cursor.execute(
+            f"UPDATE projects SET {set_clause}, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            values
+        )
+        self.conn.commit()
+        return cursor.rowcount > 0
+
     def list_projects(self) -> List[dict]:
         """列出所有專案"""
         cursor = self.conn.cursor()

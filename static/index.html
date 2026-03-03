@@ -323,12 +323,6 @@
   </div>
 
   <!-- 右鍵選單 -->
-  <div class="context-menu" id="contextMenu">
-    <div class="context-menu-item" onclick="handleContextMenuAssignType()">
-      <span class="context-menu-icon">🏷️</span>
-      <span>指派類型</span>
-    </div>
-  </div>
 
   <!-- 主容器 -->
   <div class="app-container">
@@ -1112,6 +1106,44 @@
 
   </div>
 
+  <!-- 快速選取視窗 (Alt+Q) -->
+  <div class="modal-overlay" id="quickSelectModal">
+    <div class="modal" style="width: 600px; max-width: 90%">
+      <div class="modal-header">
+        <span class="modal-title">快速選取 (Alt+Q)</span>
+        <button class="modal-close" onclick="closeQuickSelectModal()">&times;</button>
+      </div>
+      <div class="modal-body" style="max-height: 60vh">
+        <div class="quick-select-tabs">
+          <button class="qs-tab-btn active" data-qs-tab="layer" onclick="switchQuickSelectTab('layer')">Layer</button>
+          <button class="qs-tab-btn" data-qs-tab="color" onclick="switchQuickSelectTab('color')">Color</button>
+          <button class="qs-tab-btn" data-qs-tab="type" onclick="switchQuickSelectTab('type')">Type</button>
+        </div>
+        <div class="quick-select-toolbar">
+          <span class="qs-info" id="qsInfo"></span>
+          <div class="qs-actions">
+            <button class="btn btn-outline" style="padding: 4px 10px; font-size: 12px;" onclick="qsSelectAll()">全選</button>
+            <button class="btn btn-outline" style="padding: 4px 10px; font-size: 12px;" onclick="qsDeselectAll()">全不選</button>
+            <button class="btn btn-outline" style="padding: 4px 10px; font-size: 12px;" onclick="qsInvertSelection()">反選</button>
+          </div>
+        </div>
+        <div class="qs-tab-panel active" id="qsLayerPanel">
+          <div class="quick-select-list" id="qsLayerList"></div>
+        </div>
+        <div class="qs-tab-panel" id="qsTypePanel">
+          <div class="quick-select-list" id="qsTypeList"></div>
+        </div>
+        <div class="qs-tab-panel" id="qsColorPanel">
+          <div class="quick-select-list" id="qsColorList"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeQuickSelectModal()">取消</button>
+        <button class="btn btn-primary" id="qsConfirmBtn" onclick="confirmQuickSelect()">選取 (0)</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 專案詳情對話框 (Project Detail Modal) -->
   <div class="modal-overlay project-detail-overlay" id="projectDetailModal">
     <div class="project-detail-window">
@@ -1226,6 +1258,7 @@
       typeInstances: {}, // 階層式類型結構 { category: { template: [instances] } }
       selectedTypeInstances: new Set(), // 對話框中選取的類型實例 ID 集合
       expandedTemplates: new Set(), // 對話框中展開的模板集合
+      typeRenameContext: null, // 類型重新命名上下文 { statId, layerName }
       // 新增：圖層計算設定 { layerName: { coefficient: 0.5, thicknessThreshold: 0.2 } }
       layerSettings: {},
       // 新增：重疊群組資料
@@ -1866,10 +1899,19 @@
         // Create main project item
         const item = document.createElement("div");
         item.className = "project-item";
-        item.onclick = () => openProjectDetailModal(project.id);
         item.ondragover = handleProjectDragOver;
         item.ondragleave = handleProjectDragLeave;
         item.ondrop = (e) => handleProjectDrop(e, project.id);
+        // Use delayed click so double-click on name doesn't also open modal
+        let projectClickTimer = null;
+        item.onclick = (e) => {
+          if (e.target.closest('.project-name')) {
+            if (projectClickTimer) clearTimeout(projectClickTimer);
+            projectClickTimer = setTimeout(() => { projectClickTimer = null; openProjectDetailModal(project.id); }, 250);
+          } else {
+            openProjectDetailModal(project.id);
+          }
+        };
 
         item.innerHTML = `
           <div class="project-icon">
@@ -1884,7 +1926,7 @@
                <rect x="4.5" y="9.5" width="15" height="10" rx="2"></rect>
              </svg>
           </div>
-          <div class="project-name">${escapeHtml(project.name)}</div>
+          <div class="project-name" title="雙擊重新命名">${escapeHtml(project.name)}</div>
           ${count > 0 ? `<div class="project-count">${count}</div>` : ''}
           <button class="project-item-delete-btn"
                   onclick="deleteProject(event, '${project.id}')"
@@ -1895,7 +1937,16 @@
             </svg>
           </button>
         `;
-        
+
+        // Add double-click rename on project name
+        const nameEl = item.querySelector('.project-name');
+        if (nameEl) {
+          nameEl.addEventListener('dblclick', (e) => {
+            if (projectClickTimer) { clearTimeout(projectClickTimer); projectClickTimer = null; }
+            startProjectRename(e, project.id);
+          });
+        }
+
         itemContainer.appendChild(item);
 
         // Render matching child records under the project if searching
@@ -1923,7 +1974,7 @@
                     <polyline points="14 13 17 16 14 19" />
                   </svg>
                 </div>
-                <span class="recent-item-name" title="${escapeHtml(stat.name)}">${escapeHtml(stat.name)}</span>
+                <span class="recent-item-name" title="雙擊重新命名">${escapeHtml(stat.name)}</span>
                 <span class="recent-item-date">${dateStr}</span>
                 <button class="recent-item-expand-btn"
                         onclick="toggleRecentItemExpand(event, '${stat.id}')"
@@ -1954,6 +2005,11 @@
                 </div>
               </div>
             `;
+            // Add double-click rename on recent item name
+            const recentNameEl = statItem.querySelector('.recent-item-name');
+            if (recentNameEl) {
+              recentNameEl.addEventListener('dblclick', (e) => startRecentItemRename(e, stat.id));
+            }
             childrenContainer.appendChild(statItem);
           });
           
@@ -2006,7 +2062,7 @@
 
         item.innerHTML = `
           <div class="recent-item-main" onclick="toggleRecentItemExpand(event, '${stat.id}')">
-            <span class="recent-item-name" title="${escapeHtml(stat.name)}">${escapeHtml(stat.name)}</span>
+            <span class="recent-item-name" title="雙擊重新命名">${escapeHtml(stat.name)}</span>
             <span class="recent-item-date">${dateStr}</span>
             <button class="recent-item-expand-btn"
                     onclick="toggleRecentItemExpand(event, '${stat.id}')"
@@ -2038,6 +2094,12 @@
           </div>
         `;
 
+        // Add double-click rename on recent item name
+        const recentNameEl = item.querySelector('.recent-item-name');
+        if (recentNameEl) {
+          recentNameEl.addEventListener('dblclick', (e) => startRecentItemRename(e, stat.id));
+        }
+
         listContainer.appendChild(item);
       });
 
@@ -2047,26 +2109,67 @@
     }
 
     /**
-     * 建構展開後的統計詳情 HTML
+     * 將類別名稱分類為 外牆/內牆/其他（與後端 _classify_layer 邏輯一致）
+     */
+    function classifyLayerForDisplay(name, category) {
+      // 優先使用已指派的 category
+      if (category && ['外牆', '內牆', '其他'].includes(category)) return category;
+      // 依名稱分類
+      if (!name) return '其他';
+      if (name.includes('帷幕') || name.includes('外牆') || name.includes('連續壁')) return '外牆';
+      if (name.includes('輕隔間') || name.includes('輕質灌漿') || name.includes('內牆')) return '內牆';
+      if (name.includes('陽台')) return '其他';
+      return '其他';
+    }
+
+    /**
+     * 解析圖層顏色（統一色彩解析鏈）
+     */
+    function resolveLayerColor(layer) {
+      return layer.color ||
+        (state.customTypes && state.customTypes.find(t => t.name === layer.layer) || {}).color ||
+        (state.layerColors && state.layerColors[layer.layer]) ||
+        "#6b7280";
+    }
+
+    /**
+     * 建構展開後的統計詳情 HTML（按外牆/內牆/其他分組）
      */
     function buildRecentStatsDetailHtml(stat) {
       if (stat.layers && stat.layers.length > 0) {
-        const sortedLayers = [...stat.layers].sort((a, b) => a.layer.localeCompare(b.layer));
+        // 將圖層依 外牆/內牆/其他 分組
+        const groups = { '外牆': [], '內牆': [], '其他': [] };
+        stat.layers.forEach(layer => {
+          const cat = classifyLayerForDisplay(layer.layer, layer.category);
+          groups[cat].push(layer);
+        });
+
+        const sectionOrder = ['外牆', '內牆', '其他'];
         let rows = "";
-        sortedLayers.forEach(layer => {
-          const color = layer.color ||
-            (state.customTypes && state.customTypes.find(t => t.name === layer.layer) || {}).color ||
-            (state.layerColors && state.layerColors[layer.layer]) ||
-            "#6b7280";
-          rows += `
-            <tr>
-              <td>
-                <span class="recent-stats-color-dot" style="background:${color}"></span>
-                <span>${escapeHtml(layer.layer)}</span>
-              </td>
-              <td>${layer.centerlineLengthM != null ? layer.centerlineLengthM.toFixed(2) : '-'}</td>
-            </tr>
-          `;
+
+        sectionOrder.forEach(section => {
+          const sectionLayers = groups[section];
+          if (!sectionLayers || sectionLayers.length === 0) return;
+
+          // 區段標題列
+          rows += `<tr class="recent-stats-section-row"><td colspan="2">${section}</td></tr>`;
+
+          // 依名稱排序後逐列輸出
+          [...sectionLayers].sort((a, b) => a.layer.localeCompare(b.layer)).forEach(layer => {
+            const color = resolveLayerColor(layer);
+            const encodedName = encodeURIComponent(layer.layer);
+            rows += `
+              <tr>
+                <td>
+                  <span class="recent-stats-color-dot" style="background:${color}"></span>
+                  <span class="recent-stats-layer-name"
+                        title="雙擊更改類型"
+                        ondblclick="openTypeRenameForLayer('${stat.id}', '${encodedName}')">${escapeHtml(layer.layer)}</span>
+                </td>
+                <td>${layer.centerlineLengthM != null ? layer.centerlineLengthM.toFixed(2) : '-'}</td>
+              </tr>
+            `;
+          });
         });
 
         const totalLength = stat.centerlineLengthM != null ? stat.centerlineLengthM.toFixed(2) : "-";
@@ -2243,6 +2346,224 @@
       recordTrackableAction('deleteStatFromSidebar', before, after);
     }
 
+    // ==================== Inline Rename Functions ====================
+
+    /**
+     * Start inline rename for a project name in sidebar
+     */
+    function startProjectRename(event, projectId) {
+      event.stopPropagation();
+      event.preventDefault();
+      const project = state.projects.find(p => p.id === projectId);
+      if (!project) return;
+
+      const nameEl = event.target.closest('.project-name') || event.target;
+      const originalName = project.name;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'inline-rename-input project-rename';
+      input.value = originalName;
+      nameEl.textContent = '';
+      nameEl.appendChild(input);
+      input.focus();
+      input.select();
+
+      let committed = false;
+      const commit = async () => {
+        if (committed) return;
+        committed = true;
+        const newName = input.value.trim();
+        if (!newName || newName === originalName) {
+          nameEl.textContent = originalName;
+          return;
+        }
+        // Update via API
+        try {
+          const resp = await fetch(`/api/projects/${projectId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: newName })
+          });
+          const result = await resp.json();
+          if (result.success) {
+            project.name = newName;
+            saveStateToStorage();
+          }
+        } catch (e) {
+          console.error('Failed to rename project:', e);
+        }
+        renderSidebar();
+        // Also update project detail modal title if open
+        const modal = document.getElementById('projectDetailModal');
+        if (modal && modal.classList.contains('show') && modal.dataset.projectId == projectId) {
+          const title = document.getElementById('projectDetailTitle');
+          if (title) title.textContent = project.name;
+        }
+      };
+      const cancel = () => {
+        if (committed) return;
+        committed = true;
+        nameEl.textContent = originalName;
+      };
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+        if (e.key === 'Escape') { cancel(); input.remove(); nameEl.textContent = originalName; }
+      });
+    }
+
+    /**
+     * Start inline rename for a recent item name in sidebar
+     */
+    function startRecentItemRename(event, statId) {
+      event.stopPropagation();
+      event.preventDefault();
+      const stat = state.savedStats.find(s => s.id === statId);
+      if (!stat) return;
+
+      const nameEl = event.target.closest('.recent-item-name') || event.target;
+      const originalName = stat.name;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'inline-rename-input recent-rename';
+      input.value = originalName;
+      nameEl.textContent = '';
+      nameEl.appendChild(input);
+      input.focus();
+      input.select();
+
+      let committed = false;
+      const commit = () => {
+        if (committed) return;
+        committed = true;
+        const newName = input.value.trim();
+        if (!newName || newName === originalName) {
+          nameEl.textContent = originalName;
+          nameEl.title = originalName;
+          return;
+        }
+        stat.name = newName;
+        saveStateToStorage();
+        renderSidebar();
+      };
+      const cancel = () => {
+        if (committed) return;
+        committed = true;
+        nameEl.textContent = originalName;
+        nameEl.title = originalName;
+      };
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+        if (e.key === 'Escape') { cancel(); input.remove(); nameEl.textContent = originalName; nameEl.title = originalName; }
+      });
+    }
+
+    /**
+     * Start inline rename for a category name
+     */
+    function startCategoryRename(event, categoryId) {
+      event.stopPropagation();
+      event.preventDefault();
+      const cat = state.categories.find(c => c.id === categoryId);
+      if (!cat) return;
+
+      const nameEl = event.target.closest('.category-name') || event.target;
+      const originalText = `${cat.name} (${cat.code})`;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'inline-rename-input category-rename';
+      input.value = cat.name;
+      nameEl.textContent = '';
+      nameEl.appendChild(input);
+      input.focus();
+      input.select();
+
+      let committed = false;
+      const commit = async () => {
+        if (committed) return;
+        committed = true;
+        const newName = input.value.trim();
+        if (!newName || newName === cat.name) {
+          nameEl.textContent = originalText;
+          return;
+        }
+        try {
+          const resp = await fetch(`/api/categories/${categoryId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ category_name: newName })
+          });
+          const result = await resp.json();
+          if (result.success) {
+            cat.name = newName;
+          }
+        } catch (e) {
+          console.error('Failed to rename category:', e);
+        }
+        updateCategoryList();
+      };
+      const cancel = () => {
+        if (committed) return;
+        committed = true;
+        nameEl.textContent = originalText;
+      };
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+        if (e.key === 'Escape') { cancel(); input.remove(); nameEl.textContent = originalText; }
+      });
+    }
+
+    /**
+     * Start inline rename for a record title in the project detail modal
+     */
+    function startProjectRecordRename(event, statId) {
+      event.stopPropagation();
+      event.preventDefault();
+      const stat = state.savedStats.find(s => s.id === statId);
+      if (!stat) return;
+
+      const titleEl = event.target.closest('.project-record-title') || event.target;
+      const originalName = stat.name || '';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'inline-rename-input recent-rename';
+      input.value = originalName;
+      titleEl.textContent = '';
+      titleEl.appendChild(input);
+      input.focus();
+      input.select();
+
+      let committed = false;
+      const commit = () => {
+        if (committed) return;
+        committed = true;
+        const newName = input.value.trim();
+        if (!newName || newName === originalName) {
+          titleEl.textContent = originalName || 'Untitled';
+          titleEl.title = '雙擊重新命名';
+          return;
+        }
+        stat.name = newName;
+        saveStateToStorage();
+        titleEl.textContent = newName;
+        titleEl.title = '雙擊重新命名';
+        renderSidebar();
+      };
+      const cancel = () => {
+        if (committed) return;
+        committed = true;
+        titleEl.textContent = originalName || 'Untitled';
+        titleEl.title = '雙擊重新命名';
+      };
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+        if (e.key === 'Escape') { cancel(); input.remove(); titleEl.textContent = originalName || 'Untitled'; titleEl.title = '雙擊重新命名'; }
+      });
+    }
+
     /**
      * 匯出所有紀錄為 Excel 檔案
      */
@@ -2267,7 +2588,8 @@
           : 'Recents',
         layers: (stat.layers || []).map(l => ({
           layer: l.layer || l.name || '',
-          centerlineLengthM: l.centerlineLengthM || 0
+          centerlineLengthM: l.centerlineLengthM || 0,
+          category: l.category || null
         }))
       }));
 
@@ -2473,7 +2795,7 @@
         item.innerHTML = `
           <div class="project-record-main">
             <div class="project-record-text">
-              <div class="project-record-title" title="${titleHtml}">${titleHtml}</div>
+              <div class="project-record-title" title="雙擊重新命名">${titleHtml}</div>
               <div class="project-record-meta">${editedLabel}</div>
             </div>
             <button class="project-record-move-btn"
@@ -2493,6 +2815,11 @@
             </button>
           </div>
         `;
+        // Add double-click rename on record title
+        const titleEl = item.querySelector('.project-record-title');
+        if (titleEl) {
+          titleEl.addEventListener('dblclick', (e) => startProjectRecordRename(e, record.id));
+        }
         listContainer.appendChild(item);
       });
     }
@@ -3244,7 +3571,7 @@
       document.addEventListener("mousemove", handleMouseMove, { passive: true });
       document.addEventListener("mouseup", handleMouseUp);
       canvas.addEventListener("wheel", handleWheel, { passive: false });
-      canvas.addEventListener("contextmenu", handleContextMenu);
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
       // ESC 鍵取消 E2K 選取 (不影響 DOCK 視窗的顯示設定)
       document.addEventListener("keydown", (e) => {
@@ -3292,8 +3619,6 @@
         else overlay.classList.remove("show");
       });
 
-      // 點擊任何地方時隱藏右鍵選單
-      document.addEventListener("click", hideContextMenu);
     }
 
     // 頁籤切換函數
@@ -6903,56 +7228,292 @@
       }
     }
 
-    // ==================== 右鍵選單 ====================
+    // ==================== 批次選取功能 ====================
 
-    // 處理右鍵點擊
-    function handleContextMenu(e) {
-      e.preventDefault();
-
-      // 只有選取了物件才顯示選單
-      if (state.selectedSegments.length === 0) {
+    function applyBatchSelection(segments, mode = 'add') {
+      if (segments.length === 0) {
+        showNotification("沒有符合條件的可見物件", "info");
         return;
       }
 
-      showContextMenu(e.clientX, e.clientY);
-    }
-
-    // 顯示右鍵選單
-    function showContextMenu(x, y) {
-      const menu = document.getElementById("contextMenu");
-      if (!menu) return;
-
-      // 設定位置
-      const menuWidth = 160;
-      const menuHeight = 50;
-      let left = x;
-      let top = y;
-
-      // 確保不超出螢幕邊界
-      if (left + menuWidth > window.innerWidth) {
-        left = window.innerWidth - menuWidth - 10;
-      }
-      if (top + menuHeight > window.innerHeight) {
-        top = window.innerHeight - menuHeight - 10;
+      if (mode === 'replace') {
+        state.selectedSegments = [...segments];
+      } else if (mode === 'deselect') {
+        const removeSet = new Set(segments);
+        state.selectedSegments = state.selectedSegments.filter(s => !removeSet.has(s));
+      } else {
+        // 'add' — cumulative, skip duplicates
+        const existingSet = new Set(state.selectedSegments);
+        segments.forEach(seg => {
+          if (!existingSet.has(seg)) {
+            state.selectedSegments.push(seg);
+          }
+        });
       }
 
-      menu.style.left = left + "px";
-      menu.style.top = top + "px";
-      menu.classList.add("show");
+      updatePropertiesPanel();
+
+      if (state.showIdentificationPoints) {
+        if (state.selectedSegments.length > 0) {
+          loadIdentificationPoints(state.selectedSegments.map(s => s.id));
+        } else {
+          state.identificationPoints = [];
+        }
+      }
+
+      render();
+
+      const modeLabel = mode === 'deselect' ? '取消選取' : '選取了';
+      showNotification(`${modeLabel} ${segments.length} 個物件（共 ${state.selectedSegments.length} 個已選取）`, "success");
     }
 
-    // 隱藏右鍵選單
-    function hideContextMenu() {
-      const menu = document.getElementById("contextMenu");
-      if (menu) {
-        menu.classList.remove("show");
+    function selectSegmentsByLayer(layerName, mode = 'add') {
+      const filtered = getFilteredSegments();
+      const matching = filtered.filter(seg => seg.layer === layerName);
+      applyBatchSelection(matching, mode);
+    }
+
+    function selectSegmentsByType(customTypeId, mode = 'add') {
+      const filtered = getFilteredSegments();
+      const matching = customTypeId === null
+        ? filtered.filter(seg => !seg.customTypeId)
+        : filtered.filter(seg => seg.customTypeId === customTypeId);
+      applyBatchSelection(matching, mode);
+    }
+
+    function selectSegmentsByColor(hexColor, mode = 'add') {
+      const filtered = getFilteredSegments();
+      const normalizedTarget = hexColor.toLowerCase();
+      const matching = filtered.filter(seg => {
+        return getSegmentColor(seg).toLowerCase() === normalizedTarget;
+      });
+      applyBatchSelection(matching, mode);
+    }
+
+    // ==================== 快速選取視窗 (Alt+Q) ====================
+
+    let _qsCurrentTab = 'layer';
+    let _qsData = { layer: {}, type: {}, color: {} };
+
+    function openQuickSelectModal() {
+      const filtered = getFilteredSegments();
+      if (filtered.length === 0) {
+        showNotification("目前沒有可見的物件", "info");
+        return;
+      }
+
+      // Build grouping data
+      const layerGroups = {};
+      const typeGroups = {};
+      const colorGroups = {};
+
+      filtered.forEach(seg => {
+        // Layer
+        const layer = seg.layer || 'Unknown';
+        if (!layerGroups[layer]) {
+          layerGroups[layer] = { count: 0, color: state.layerColors[layer] || '#888888' };
+        }
+        layerGroups[layer].count++;
+
+        // Type
+        const typeKey = seg.customTypeId ? String(seg.customTypeId) : '__unassigned__';
+        const typeName = seg.customTypeName || '未指派';
+        const typeColor = seg.customTypeColor || '#888888';
+        if (!typeGroups[typeKey]) {
+          typeGroups[typeKey] = { name: typeName, count: 0, color: typeColor };
+        }
+        typeGroups[typeKey].count++;
+
+        // Color
+        const segColor = getSegmentColor(seg);
+        const colorKey = segColor.toLowerCase();
+        if (!colorGroups[colorKey]) {
+          colorGroups[colorKey] = { count: 0, color: segColor };
+        }
+        colorGroups[colorKey].count++;
+      });
+
+      _qsData = { layer: layerGroups, type: typeGroups, color: colorGroups };
+      _qsCurrentTab = 'layer';
+
+      renderQuickSelectTab('layer');
+      renderQuickSelectTab('type');
+      renderQuickSelectTab('color');
+
+      // Reset tab buttons
+      document.querySelectorAll('.qs-tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.qsTab === 'layer');
+      });
+      document.querySelectorAll('.qs-tab-panel').forEach(panel => {
+        panel.classList.toggle('active', panel.id === 'qsLayerPanel');
+      });
+
+      updateQuickSelectCount();
+      document.getElementById('quickSelectModal').classList.add('show');
+    }
+
+    function closeQuickSelectModal() {
+      document.getElementById('quickSelectModal').classList.remove('show');
+    }
+
+    function switchQuickSelectTab(tabName) {
+      _qsCurrentTab = tabName;
+      document.querySelectorAll('.qs-tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.qsTab === tabName);
+      });
+      document.querySelectorAll('.qs-tab-panel').forEach(panel => {
+        const panelTab = panel.id.replace('qs', '').replace('Panel', '').toLowerCase();
+        panel.classList.toggle('active', panelTab === tabName);
+      });
+      updateQuickSelectCount();
+    }
+
+    function renderQuickSelectTab(tabName) {
+      const data = _qsData[tabName];
+      let listId, keys;
+
+      if (tabName === 'layer') {
+        listId = 'qsLayerList';
+        keys = Object.keys(data).sort();
+      } else if (tabName === 'type') {
+        listId = 'qsTypeList';
+        // Sort: unassigned last
+        keys = Object.keys(data).sort((a, b) => {
+          if (a === '__unassigned__') return 1;
+          if (b === '__unassigned__') return -1;
+          return data[a].name.localeCompare(data[b].name);
+        });
+      } else {
+        listId = 'qsColorList';
+        // Sort by count descending
+        keys = Object.keys(data).sort((a, b) => data[b].count - data[a].count);
+      }
+
+      const listEl = document.getElementById(listId);
+      if (!listEl) return;
+
+      if (keys.length === 0) {
+        listEl.innerHTML = '<div class="quick-select-empty">沒有項目</div>';
+        return;
+      }
+
+      listEl.innerHTML = keys.map(key => {
+        const item = data[key];
+        let label, color;
+
+        if (tabName === 'layer') {
+          label = escapeHtml(key);
+          color = item.color;
+        } else if (tabName === 'type') {
+          label = key === '__unassigned__' ? '<em>未指派</em>' : escapeHtml(item.name);
+          color = item.color;
+        } else {
+          label = key.toUpperCase();
+          color = item.color;
+        }
+
+        return `<label class="quick-select-item">
+          <input type="checkbox" data-qs-key="${escapeHtml(key)}" data-qs-tab="${tabName}" onchange="updateQuickSelectCount()">
+          <span class="qs-color" style="background:${color}"></span>
+          <span class="qs-label">${label}</span>
+          <span class="qs-count">${item.count}</span>
+        </label>`;
+      }).join('');
+    }
+
+    function updateQuickSelectCount() {
+      // Count total segments from checked items across current tab
+      let totalCount = 0;
+      const currentPanel = document.querySelector('.qs-tab-panel.active');
+      if (currentPanel) {
+        currentPanel.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => {
+          const key = cb.dataset.qsKey;
+          const tab = cb.dataset.qsTab;
+          const data = _qsData[tab];
+          if (data && data[key]) {
+            totalCount += data[key].count;
+          }
+        });
+      }
+
+      const btn = document.getElementById('qsConfirmBtn');
+      if (btn) {
+        btn.textContent = `選取 (${totalCount})`;
+        btn.disabled = totalCount === 0;
+      }
+
+      // Update info
+      const infoEl = document.getElementById('qsInfo');
+      if (infoEl && currentPanel) {
+        const total = currentPanel.querySelectorAll('input[type="checkbox"]').length;
+        const checked = currentPanel.querySelectorAll('input[type="checkbox"]:checked').length;
+        infoEl.textContent = `已勾選 ${checked} / ${total}`;
       }
     }
 
-    // 右鍵選單 - 指派類型
-    function handleContextMenuAssignType() {
-      hideContextMenu();
-      openAssignTypeModal();
+    function qsSelectAll() {
+      const panel = document.querySelector('.qs-tab-panel.active');
+      if (panel) {
+        panel.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = true; });
+        updateQuickSelectCount();
+      }
+    }
+
+    function qsDeselectAll() {
+      const panel = document.querySelector('.qs-tab-panel.active');
+      if (panel) {
+        panel.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = false; });
+        updateQuickSelectCount();
+      }
+    }
+
+    function qsInvertSelection() {
+      const panel = document.querySelector('.qs-tab-panel.active');
+      if (panel) {
+        panel.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = !cb.checked; });
+        updateQuickSelectCount();
+      }
+    }
+
+    function confirmQuickSelect() {
+      const currentPanel = document.querySelector('.qs-tab-panel.active');
+      if (!currentPanel) return;
+
+      const checkedKeys = [];
+      currentPanel.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => {
+        checkedKeys.push(cb.dataset.qsKey);
+      });
+
+      if (checkedKeys.length === 0) {
+        closeQuickSelectModal();
+        return;
+      }
+
+      // Apply selection based on current tab
+      const filtered = getFilteredSegments();
+      let matchingSegments = [];
+
+      if (_qsCurrentTab === 'layer') {
+        const keySet = new Set(checkedKeys);
+        matchingSegments = filtered.filter(seg => keySet.has(seg.layer || 'Unknown'));
+      } else if (_qsCurrentTab === 'type') {
+        const keySet = new Set(checkedKeys);
+        matchingSegments = filtered.filter(seg => {
+          const typeKey = seg.customTypeId ? String(seg.customTypeId) : '__unassigned__';
+          return keySet.has(typeKey);
+        });
+      } else if (_qsCurrentTab === 'color') {
+        const keySet = new Set(checkedKeys);
+        matchingSegments = filtered.filter(seg => {
+          return keySet.has(getSegmentColor(seg).toLowerCase());
+        });
+      }
+
+      closeQuickSelectModal();
+
+      if (matchingSegments.length > 0) {
+        applyBatchSelection(matchingSegments, 'add');
+      }
     }
 
     // 根據線段 ID 查找所屬的重疊群組
@@ -7571,6 +8132,21 @@
       return null;
     }
 
+    /**
+     * 根據 typeInstance ID 查找其所屬類別（外牆/內牆/其他）
+     */
+    function findCategoryForTypeInstanceId(instanceId) {
+      if (!instanceId) return null;
+      for (const [category, templates] of Object.entries(state.typeInstances || {})) {
+        for (const instances of Object.values(templates)) {
+          if (instances.some(inst => inst.id === instanceId)) {
+            return category;
+          }
+        }
+      }
+      return null;
+    }
+
     function getSegmentEffectiveTypeName(seg) {
       if (!seg) return "";
       const customTypeName =
@@ -7602,6 +8178,14 @@
         cl?.layer ||
         "未知圖層";
 
+      // 解析類別（外牆/內牆/其他）：優先用 segment 上的 customTypeCategory
+      let category = null;
+      if (primarySourceSeg) {
+        category = primarySourceSeg.customTypeCategory ||
+          findCategoryForTypeInstanceId(primarySourceSeg.customTypeId) ||
+          null;
+      }
+
       let color = null;
       if (primarySourceSeg && typeof getSegmentDisplayColor === "function") {
         color = getSegmentDisplayColor(primarySourceSeg);
@@ -7622,6 +8206,7 @@
       return {
         layer: layerName,
         color: color || "#888888",
+        category: category,
       };
     }
 
@@ -7701,6 +8286,11 @@
       if (e.ctrlKey && e.key === "f") {
         e.preventDefault();
         openSearch();
+      }
+      // Alt+Q: Quick Select modal
+      if (e.altKey && (e.key === "q" || e.key === "Q")) {
+        e.preventDefault();
+        openQuickSelectModal();
       }
       if (e.key === "Escape") {
         // 取消框選（包括準備狀態和進行中狀態）
@@ -8091,7 +8681,7 @@
 
     function updateCategoryList() {
       const list = document.getElementById("categoryList");
-      if (!list) return; // 防止 null 錯誤
+      if (!list) return;
 
       if (state.categories.length === 0) {
         list.innerHTML =
@@ -8099,37 +8689,34 @@
         return;
       }
 
-      // 確保 segments 已初始化
       const segments = state.segments || [];
+      list.innerHTML = '';
 
-      list.innerHTML = state.categories
-        .map((cat) => {
-          const count = segments.filter(
-            (s) => s.categoryId === cat.id,
-          ).length;
-          const length = convertToMeters(
-            segments
-              .filter((s) => s.categoryId === cat.id)
-              .reduce((sum, s) => sum + s.length, 0),
-            state.insunits,
-          );
+      state.categories.forEach((cat) => {
+        const count = segments.filter((s) => s.categoryId === cat.id).length;
+        const length = convertToMeters(
+          segments.filter((s) => s.categoryId === cat.id).reduce((sum, s) => sum + s.length, 0),
+          state.insunits,
+        );
 
-          return `
-                    <div class="category-item" onclick="filterByCategory(${cat.id
-            })">
-                        <div class="category-color" style="background: ${cat.color
-            }"></div>
-                        <div class="category-info">
-                            <div class="category-name">${cat.name} (${cat.code
-            })</div>
-                            <div class="category-stats">${count} 條 · ${length.toFixed(
-              2,
-            )} m</div>
-                        </div>
-                    </div>
-                `;
-        })
-        .join("");
+        const item = document.createElement('div');
+        item.className = 'category-item';
+        item.onclick = () => filterByCategory(cat.id);
+        item.innerHTML = `
+          <div class="category-color" style="background: ${cat.color}"></div>
+          <div class="category-info">
+            <div class="category-name" title="雙擊重新命名">${cat.name} (${cat.code})</div>
+            <div class="category-stats">${count} 條 · ${length.toFixed(2)} m</div>
+          </div>
+        `;
+
+        const nameEl = item.querySelector('.category-name');
+        if (nameEl) {
+          nameEl.addEventListener('dblclick', (e) => startCategoryRename(e, cat.id));
+        }
+
+        list.appendChild(item);
+      });
     }
 
     function updateBuildingFilter() {
@@ -8381,11 +8968,20 @@
         state.categories[idx].wallThickness = isNaN(value) ? null : value;
       });
 
-      // 同步牆厚度到後端（如果有 projectId）
+      // 同步牆厚度與顏色到後端（如果有 projectId）
       if (state.projectId) {
         state.categories.forEach(async (cat) => {
-          if (cat.wallThickness) {
-            try {
+          try {
+            // 同步顏色
+            if (cat.id && cat.color) {
+              await fetch(`/api/categories/${cat.id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ color: cat.color }),
+              });
+            }
+            // 同步牆厚度
+            if (cat.wallThickness) {
               await fetch(`/api/categories/${cat.id}/thickness`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
@@ -8394,9 +8990,9 @@
                   wall_thickness_tolerance: 1.0,
                 }),
               });
-            } catch (e) {
-              console.error("[saveCategories] 同步牆厚度失敗:", e);
             }
+          } catch (e) {
+            console.error("[saveCategories] 同步類型設定失敗:", e);
           }
         });
       }
@@ -9180,11 +9776,16 @@
           layerGroups[layer] = {
             centerlines: [],
             color: displayInfo.color || null,
+            category: displayInfo.category || null,
           };
         }
         layerGroups[layer].centerlines.push(cl);
         if (!layerGroups[layer].color && displayInfo.color) {
           layerGroups[layer].color = displayInfo.color;
+        }
+        // 取第一個有效的 category
+        if (!layerGroups[layer].category && displayInfo.category) {
+          layerGroups[layer].category = displayInfo.category;
         }
       }
 
@@ -9202,6 +9803,7 @@
         layers.push({
           layer: layer,
           color: resolvedColor,
+          category: group.category || null,
           centerlineCount: merged.count,
           centerlineLengthM: merged.lengthM,
         });
@@ -9809,6 +10411,17 @@
         state.selectedTypeInstances.clear();
       }
 
+      // 如果是重新命名模式，還原標題和描述
+      if (state.typeRenameContext) {
+        const modalTitle = modalEl.querySelector('.modal-title');
+        if (modalTitle) modalTitle.textContent = '指派類型';
+        const descDiv = modalEl.querySelector('.modal-body > div:first-child');
+        if (descDiv) {
+          descDiv.innerHTML = '已選取 <strong id="assignTypeCount">0</strong> 個物件';
+        }
+        state.typeRenameContext = null;
+      }
+
       modalEl.classList.remove("show");
     }
 
@@ -10293,6 +10906,20 @@
           const inst = instances.find(i => i.id === instanceId);
           if (inst) {
             inst.color = newColor;
+
+            // 同步更新所有已指派此類型的線段顏色
+            (state.allSegments || []).forEach((seg) => {
+              if (seg.customTypeId === instanceId) {
+                seg.customTypeColor = newColor;
+              }
+            });
+            (state.selectedSegments || []).forEach((seg) => {
+              if (seg.customTypeId === instanceId) {
+                seg.customTypeColor = newColor;
+              }
+            });
+
+            render();
             return;
           }
         }
@@ -10317,6 +10944,123 @@
           }
         }
       }
+    }
+
+    // ==================== 類型重新命名（透過指派視窗） ====================
+
+    /**
+     * 開啟類型指派視窗進行圖層重新命名
+     * @param {string} statId - 紀錄 ID
+     * @param {string} encodedLayerName - 經 encodeURIComponent 編碼的圖層名稱
+     */
+    function openTypeRenameForLayer(statId, encodedLayerName) {
+      const layerName = decodeURIComponent(encodedLayerName);
+      state.typeRenameContext = { statId, layerName };
+
+      // 渲染類型列表
+      renderBuiltinTypesList();
+
+      const modalEl = document.getElementById("assignTypeModal");
+
+      // 更新標題文字：顯示為「更改類型」模式
+      const modalTitle = modalEl.querySelector('.modal-title');
+      if (modalTitle) modalTitle.textContent = '更改類型名稱';
+
+      // 更新描述：顯示正在更改的類型名稱
+      const descDiv = modalEl.querySelector('.modal-body > div:first-child');
+      if (descDiv) {
+        descDiv.innerHTML = `更改「<strong>${escapeHtml(layerName)}</strong>」的類型`;
+      }
+
+      // 添加 Enter 鍵處理器
+      const enterHandler = (e) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+          const activeEl = document.activeElement;
+          if (activeEl && activeEl.tagName !== 'INPUT') {
+            e.preventDefault();
+            confirmTypeAssignment();
+          }
+        }
+      };
+      modalEl.addEventListener("keydown", enterHandler);
+      modalEl._enterHandler = enterHandler;
+
+      modalEl.classList.add("show");
+    }
+
+    /**
+     * 確認類型重新命名（更新所有使用此名稱的圖層）
+     */
+    function confirmTypeRename() {
+      if (!state.selectedTypeInstances || state.selectedTypeInstances.size === 0) {
+        showNotification("請選擇至少一個類型", "error");
+        return;
+      }
+
+      const { statId, layerName } = state.typeRenameContext;
+
+      // 尋找所有選取的實例
+      const selectedInstances = [];
+      for (const [category, templates] of Object.entries(state.typeInstances || {})) {
+        for (const [templateName, instances] of Object.entries(templates)) {
+          instances.forEach(inst => {
+            if (state.selectedTypeInstances.has(inst.id)) {
+              selectedInstances.push({ ...inst, category, templateName });
+            }
+          });
+        }
+      }
+
+      if (selectedInstances.length === 0) {
+        showNotification("找不到選取的類型實例", "error");
+        return;
+      }
+
+      const primaryInstance = selectedInstances[0];
+      const newTypeName = primaryInstance.thickness
+        ? `${primaryInstance.thickness}${primaryInstance.templateName.replace('{XX}', '')}`
+        : primaryInstance.templateName;
+      const newColor = primaryInstance.color;
+      const newCategory = primaryInstance.category;
+
+      if (newTypeName === layerName) {
+        // 名稱未變更，只關閉
+        state.selectedTypeInstances.clear();
+        state.typeRenameContext = null;
+        closeAssignTypeModal();
+        return;
+      }
+
+      // 更新所有含此圖層名稱的 savedStats
+      let updateCount = 0;
+      state.savedStats.forEach(stat => {
+        if (stat.layers) {
+          stat.layers.forEach(layer => {
+            if (layer.layer === layerName) {
+              layer.layer = newTypeName;
+              layer.color = newColor;
+              layer.category = newCategory;
+              updateCount++;
+            }
+          });
+        }
+      });
+
+      saveStateToStorage();
+
+      // 清除選取並關閉
+      state.selectedTypeInstances.clear();
+      state.typeRenameContext = null;
+      closeAssignTypeModal();
+
+      // 重新渲染側邊欄
+      renderSidebarRecents();
+      renderSidebarProjects();
+
+      showNotification(
+        `已將「${layerName}」更改為「${newTypeName}」（${updateCount} 處）`,
+        "success"
+      );
     }
 
     /**
@@ -10358,6 +11102,11 @@
      * 確認並套用選取的類型指派
      */
     function confirmTypeAssignment() {
+      // 如果在重新命名模式，走重新命名流程
+      if (state.typeRenameContext) {
+        return confirmTypeRename();
+      }
+
       if (!state.selectedTypeInstances || state.selectedTypeInstances.size === 0) {
         showNotification("\u8ACB\u9078\u64C7\u81F3\u5C11\u4E00\u500B\u985E\u578B", "error");
         return;
@@ -10393,12 +11142,13 @@
         ? `${primaryInstance.thickness}${primaryInstance.templateName.replace('{XX}', '')}`
         : primaryInstance.templateName;
 
-      // 指派給線段
+      // 指派給線段（含類別：外牆/內牆/其他）
       const updatedIds = new Set();
       state.selectedSegments.forEach((seg) => {
         seg.customTypeId = primaryInstance.id;
         seg.customTypeName = typeName;
         seg.customTypeColor = primaryInstance.color;
+        seg.customTypeCategory = primaryInstance.category;
         updatedIds.add(String(seg.id));
       });
 
@@ -10408,6 +11158,7 @@
           seg.customTypeId = primaryInstance.id;
           seg.customTypeName = typeName;
           seg.customTypeColor = primaryInstance.color;
+          seg.customTypeCategory = primaryInstance.category;
         }
       });
 
@@ -10445,12 +11196,16 @@
       const type = state.customTypes.find((t) => t.id === typeId);
       if (!type) return;
 
+      // 解析類別
+      const category = findCategoryForTypeInstanceId(typeId) || '其他';
+
       // 為每個選取的物件設定類型
       const updatedIds = new Set();
       state.selectedSegments.forEach((seg) => {
         seg.customTypeId = typeId;
         seg.customTypeName = type.name;
         seg.customTypeColor = type.color;
+        seg.customTypeCategory = category;
         updatedIds.add(String(seg.id));
       });
 
@@ -10460,6 +11215,7 @@
           seg.customTypeId = typeId;
           seg.customTypeName = type.name;
           seg.customTypeColor = type.color;
+          seg.customTypeCategory = category;
         }
       });
 
@@ -10489,6 +11245,7 @@
         delete seg.customTypeId;
         delete seg.customTypeName;
         delete seg.customTypeColor;
+        delete seg.customTypeCategory;
         clearedIds.add(String(seg.id));
       });
 
@@ -10498,6 +11255,7 @@
           delete seg.customTypeId;
           delete seg.customTypeName;
           delete seg.customTypeColor;
+          delete seg.customTypeCategory;
         }
       });
 
