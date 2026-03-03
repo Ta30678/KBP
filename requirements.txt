@@ -21,6 +21,7 @@ python-dotenv==1.0.0
 
 # Excel Export
 openpyxl>=3.1.0
+Pillow>=10.0.0
 
 # Optional: Performance Profiling (development only)
 # line-profiler>=4.0.0

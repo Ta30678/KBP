@@ -143,6 +143,12 @@ Once segments are loaded into DB, subsequent API calls run geometry algorithms o
 - E2K/DXF coordinate alignment via correction factors
 - Calculation batches system for centerline statistics
 
+**[static/js/excel-export.js](static/js/excel-export.js)** — Excel export module (extracted from index.html):
+- Offscreen canvas rendering of segments and centerlines (dark background, zoom-to-fit)
+- Legend panel renderer with layer colors and centerline lengths
+- `captureCanvasScreenshot(statRecord)` — captures 1200x800 PNG per stat record
+- `exportToExcel()` — POSTs records with base64 screenshots to `/api/export/excel` for Excel embedding
+
 **[static/styles.css](static/styles.css)** / **[static/promax-sidebar.css](static/promax-sidebar.css)** — main styles and sidebar variant styles.
 
 **Canvas coordinate system** (critical for rendering work):
@@ -191,7 +197,7 @@ All endpoints return: `{"success": true, "data": {...}}` or `{"success": false, 
 | Geometry Processing | `detect-groups`, `detect-collinear-overlaps`, `calculate-centerlines`, `split-at-intersections`, `integrate-collinear`, `calculate-net-length` |
 | Calculation Batches | `calculate-objects`, `calculated-results`, `statistics-from-calculated`, `check-calculated`, `calculation-batches` |
 | Identification Points | `GET/POST /api/projects/<id>/identification-points` |
-| Statistics & Export | `/api/projects/<id>/summary`, `/api/projects/<id>/export/csv`, `hierarchy-summary` |
+| Statistics & Export | `/api/projects/<id>/summary`, `/api/projects/<id>/export/csv`, `hierarchy-summary`, `POST /api/export/excel` (accepts optional `screenshot` base64 PNG per record for image embedding) |
 
 ## Database Schema
 
@@ -230,6 +236,7 @@ KBJ/
 ├── CLAUDE.md               # This file
 ├── app/                    # Application source code (layered architecture)
 ├── static/                 # Frontend SPA (index.html, styles.css, promax-sidebar.css)
+│   └── js/                 # Extracted JS modules (excel-export.js)
 ├── config/                 # config.json (external configuration)
 ├── tests/                  # All test files (pytest + integration/performance)
 ├── tools/                  # Standalone utilities (analyze_dxf.py)
@@ -251,4 +258,5 @@ KBJ/
 - **INSUNITS=0 pitfall**: `scale=1`, treats DXF coords as meters. Real mm drawings create 1000x mismatch.
 - **Frontend missing HTML elements**: Some JS functions reference DOM elements (`buildingFilter`, `floorFilter`, `categoryFilter`, `propertiesPanel`) that don't exist in HTML. Always add null guards when accessing these.
 - **parse-local path cleaning**: `parse-local` strips leading/trailing quotes, spaces, and Unicode RTL control characters (U+202A–U+202E) that Windows File Explorer sometimes appends when copying paths.
+- **Pillow dependency**: `Pillow>=10.0.0` is required for embedding screenshots in Excel exports (openpyxl Image). The export endpoint degrades gracefully if Pillow is not installed (screenshots are simply omitted).
 - **Ignore**: [skills-main/](skills-main/) is unrelated to this project

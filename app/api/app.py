@@ -2575,6 +2575,8 @@ def _build_excel_sheet(ws, layers, category_meta):
     ws.column_dimensions['E'].width = 12
     ws.row_dimensions[1].height = 22
 
+    return row
+
 
 @app.route('/api/export/excel', methods=['POST'])
 def export_excel():
@@ -2607,6 +2609,13 @@ def export_excel():
 
 
 def _do_export_excel(openpyxl, records):
+    import base64
+    try:
+        from openpyxl.drawing.image import Image as XlImage
+        has_image_support = True
+    except ImportError:
+        has_image_support = False
+
     # Group by projectId
     project_groups = {}  # key: (projectId, projectName)
     for rec in records:
@@ -2638,7 +2647,7 @@ def _do_export_excel(openpyxl, records):
         _invalid_sheet = re.compile(r'[\[\]:*?/\\]')
         used_names = set()
         for rec in recs:
-            raw_name = rec.get('name') or '紀錄'
+            raw_name = rec.get('name') or '\u7d00\u9304'
             base = _invalid_sheet.sub('_', raw_name)[:28]
             sheet_name = base
             n = 2
@@ -2648,7 +2657,20 @@ def _do_export_excel(openpyxl, records):
             used_names.add(sheet_name)
 
             ws = wb.create_sheet(title=sheet_name)
-            _build_excel_sheet(ws, rec.get('layers', []), category_meta)
+            last_row = _build_excel_sheet(ws, rec.get('layers', []), category_meta)
+
+            # Embed canvas screenshot if available
+            screenshot_b64 = rec.get('screenshot')
+            if screenshot_b64 and has_image_support:
+                try:
+                    img_data = base64.b64decode(screenshot_b64)
+                    img_buf = io.BytesIO(img_data)
+                    img = XlImage(img_buf)
+                    img.width = 720
+                    img.height = 480
+                    ws.add_image(img, f'A{last_row + 2}')
+                except Exception as e:
+                    app.logger.warning("Failed to embed screenshot: %s", e)
 
         buf = io.BytesIO()
         wb.save(buf)
