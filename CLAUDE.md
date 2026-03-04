@@ -238,6 +238,7 @@ KBJ/
 ├── static/                 # Frontend SPA (index.html, styles.css, promax-sidebar.css)
 │   └── js/                 # Extracted JS modules (excel-export.js)
 ├── config/                 # config.json (external configuration)
+├── data/                   # Database files (wall_calculator.db, e2k_data.db)
 ├── tests/                  # All test files (pytest + integration/performance)
 ├── tools/                  # Standalone utilities (analyze_dxf.py)
 ├── docs/                   # Documentation (migration notes, optimization summaries)

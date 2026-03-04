@@ -1104,8 +1104,6 @@
     </div>
   </div>
 
-  </div>
-
   <!-- 快速選取視窗 (Alt+Q) -->
   <div class="modal-overlay" id="quickSelectModal">
     <div class="modal" style="width: 600px; max-width: 90%">
@@ -3569,9 +3567,11 @@
       });
 
       if (tabName === "layers") {
-        document.getElementById("layersPanel").classList.add("active");
+        const layersPanel = document.getElementById("layersPanel");
+        if (layersPanel) layersPanel.classList.add("active");
       } else if (tabName === "stats") {
-        document.getElementById("statsPanel").classList.add("active");
+        const statsPanel = document.getElementById("statsPanel");
+        if (statsPanel) statsPanel.classList.add("active");
       }
     }
 
@@ -4388,7 +4388,7 @@
         const formData = new FormData();
         formData.append("file", file);
 
-        const uploadResp = await fetch("http://localhost:5000/api/upload", {
+        const uploadResp = await fetch("/api/upload", {
           method: "POST",
           body: formData,
         });
@@ -4410,7 +4410,7 @@
         statusEl.textContent = "解析中...";
         infoEl.textContent = `解析 DXF 檔案 (${fileSizeMB} MB)...`;
 
-        const parseResp = await fetch("http://localhost:5000/api/parse", {
+        const parseResp = await fetch("/api/parse", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -4499,7 +4499,7 @@
 
         // 使用 parse-local API 直接解析本地檔案
         const parseResp = await fetch(
-          "http://localhost:5000/api/parse-local",
+          "/api/parse-local",
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -5371,7 +5371,9 @@
 
       // 更新統計表格
       const tbody = document.querySelector("#summaryTable tbody");
-      tbody.innerHTML = `<tr><td colspan="3" style="text-align:center;color:var(--text-muted);padding:24px;">已選擇 ${state.permanentLayers.length} 個圖層<br><span style="font-size:11px;">(統計功能開發中)</span></td></tr>`;
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="3" style="text-align:center;color:var(--text-muted);padding:24px;">已選擇 ${state.permanentLayers.length} 個圖層<br><span style="font-size:11px;">(統計功能開發中)</span></td></tr>`;
+      }
 
       // 自動縮放以適合視窗
       zoomFit();
@@ -7691,7 +7693,7 @@
         const dy = e.clientY - state.middleMouseStart.y;
         state.panX = state.middleMouseStart.panX + dx;
         state.panY = state.middleMouseStart.panY - dy;
-        render();
+        scheduleRender();
         return;
       }
 
@@ -7701,7 +7703,7 @@
         const dy = e.clientY - state.dragStart.y;
         state.panX = state.dragStart.panX + dx;
         state.panY = state.dragStart.panY - dy;
-        render();
+        scheduleRender();
         return;
       }
 
@@ -7733,7 +7735,7 @@
             dy: snapshots[sn].dy + deltaY,
           };
         }
-        render();
+        scheduleRender();
         return;
       }
 
@@ -7755,7 +7757,7 @@
       // 框選更新：即時顯示選取矩形
       if (state.isBoxSelecting) {
         state.boxSelectCurrent = { x: e.clientX, y: e.clientY };
-        render(); // render() 內部已經呼叫 drawSelectionRect()，無需重複呼叫
+        scheduleRender(); // render() 內部已經呼叫 drawSelectionRect()，無需重複呼叫
         return;
       }
 
@@ -8656,6 +8658,7 @@
 
     function updateBuildingFilter() {
       const select = document.getElementById("buildingFilter");
+      if (!select) return;
       select.innerHTML =
         '<option value="">全部</option>' +
         state.buildings
@@ -8665,7 +8668,9 @@
 
     function updateFloorFilter() {
       const select = document.getElementById("floorFilter");
-      const buildingId = document.getElementById("buildingFilter").value;
+      if (!select) return;
+      const buildingEl = document.getElementById("buildingFilter");
+      const buildingId = buildingEl ? buildingEl.value : "";
 
       let floors = state.floors;
       if (buildingId) {
@@ -8692,6 +8697,7 @@
 
     function updateSummary() {
       const tbody = document.querySelector("#summaryTable tbody");
+      if (!tbody) return;
 
       if (state.categories.length === 0 || state.segments.length === 0) {
         tbody.innerHTML =
@@ -8762,7 +8768,8 @@
       state.selectedFloor = null;
       updateBuildingList();
       updateFloorList();
-      document.getElementById("buildingFilter").value = id;
+      const buildingFilter = document.getElementById("buildingFilter");
+      if (buildingFilter) buildingFilter.value = id;
       updateFloorFilter();
       applyFilters();
     }
@@ -8770,12 +8777,14 @@
     function selectFloor(id) {
       state.selectedFloor = id;
       updateFloorList();
-      document.getElementById("floorFilter").value = id;
+      const floorFilter = document.getElementById("floorFilter");
+      if (floorFilter) floorFilter.value = id;
       applyFilters();
     }
 
     function filterByCategory(categoryId) {
-      document.getElementById("categoryFilter").value = categoryId;
+      const categoryFilter = document.getElementById("categoryFilter");
+      if (categoryFilter) categoryFilter.value = categoryId;
       applyFilters();
     }
 
@@ -8786,27 +8795,31 @@
       updateStatusBar();
 
       // 更新標題
-      const building = state.buildings.find(
-        (b) =>
-          b.id === parseInt(document.getElementById("buildingFilter").value),
-      );
-      const floor = state.floors.find(
-        (f) =>
-          f.id === parseInt(document.getElementById("floorFilter").value),
-      );
+      const buildingFilterEl = document.getElementById("buildingFilter");
+      const floorFilterEl = document.getElementById("floorFilter");
+      const building = buildingFilterEl ? state.buildings.find(
+        (b) => b.id === parseInt(buildingFilterEl.value),
+      ) : null;
+      const floor = floorFilterEl ? state.floors.find(
+        (f) => f.id === parseInt(floorFilterEl.value),
+      ) : null;
 
       let title = "結構平面圖";
       if (building) title += ` - ${building.name}`;
       if (floor) title += ` ${floor.name}`;
       if (!building && !floor) title += " (所有樓層合併)";
 
-      document.getElementById("canvasTitle").textContent = title;
+      const canvasTitle = document.getElementById("canvasTitle");
+      if (canvasTitle) canvasTitle.textContent = title;
     }
 
     function applyProperties() {
-      const buildingId = document.getElementById("propBuilding").value;
-      const floorId = document.getElementById("propFloor").value;
-      const categoryId = document.getElementById("propCategory").value;
+      const propBuildingEl = document.getElementById("propBuilding");
+      const propFloorEl = document.getElementById("propFloor");
+      const propCategoryEl = document.getElementById("propCategory");
+      const buildingId = propBuildingEl ? propBuildingEl.value : "";
+      const floorId = propFloorEl ? propFloorEl.value : "";
+      const categoryId = propCategoryEl ? propCategoryEl.value : "";
 
       state.selectedSegments.forEach((seg) => {
         if (buildingId) seg.buildingId = parseInt(buildingId);
@@ -8826,9 +8839,11 @@
         tab.classList.toggle("active", tab.dataset.panel === panel);
       });
 
-      document.getElementById("propertiesPanel").style.display =
+      const propertiesPanel = document.getElementById("propertiesPanel");
+      const summaryPanel = document.getElementById("summaryPanel");
+      if (propertiesPanel) propertiesPanel.style.display =
         panel === "properties" ? "block" : "none";
-      document.getElementById("summaryPanel").style.display =
+      if (summaryPanel) summaryPanel.style.display =
         panel === "summary" ? "block" : "none";
     }
 
@@ -11262,16 +11277,19 @@
           detectedPairs = result.pairs_by_category || {};
           const pairsFound = result.pairs_found || 0;
 
-          // 更新 UI
-          document.getElementById("pairsFoundCount").textContent = pairsFound;
-          document.getElementById("mergeResult").style.display = "block";
+          // 更新 UI (null guards for elements that may not exist)
+          const pairsFoundEl = document.getElementById("pairsFoundCount");
+          if (pairsFoundEl) pairsFoundEl.textContent = pairsFound;
+          const mergeResultEl = document.getElementById("mergeResult");
+          if (mergeResultEl) mergeResultEl.style.display = "block";
 
           if (pairsFound > 0) {
-            document.getElementById("applyMergingBtn").style.display =
-              "block";
+            const applyBtn = document.getElementById("applyMergingBtn");
+            if (applyBtn) applyBtn.style.display = "block";
             showNotification(`偵測到 ${pairsFound} 對平行牆`, "success");
           } else {
-            document.getElementById("applyMergingBtn").style.display = "none";
+            const applyBtn = document.getElementById("applyMergingBtn");
+            if (applyBtn) applyBtn.style.display = "none";
             showNotification(
               "未偵測到平行牆（請確認已設定牆厚度）",
               "warning",
@@ -11321,23 +11339,26 @@
 
         if (result.success) {
           const merged = result.segments_merged || 0;
-          const savedLength = convertToMeters(
+          const savedLengthVal = convertToMeters(
             result.total_length_saved || 0,
             state.insunits,
           );
 
-          // 更新 UI
-          document.getElementById("mergedSegmentCount").textContent = merged;
-          document.getElementById("savedLength").textContent =
-            savedLength.toFixed(2) + " m";
-          document.getElementById("applyMergingBtn").style.display = "none";
-          document.getElementById("clearMergingBtn").style.display = "block";
+          // 更新 UI (null guards for elements that may not exist)
+          const mergedCountEl = document.getElementById("mergedSegmentCount");
+          if (mergedCountEl) mergedCountEl.textContent = merged;
+          const savedLengthEl = document.getElementById("savedLength");
+          if (savedLengthEl) savedLengthEl.textContent = savedLengthVal.toFixed(2) + " m";
+          const applyBtn = document.getElementById("applyMergingBtn");
+          if (applyBtn) applyBtn.style.display = "none";
+          const clearBtn = document.getElementById("clearMergingBtn");
+          if (clearBtn) clearBtn.style.display = "block";
 
           // 清空已套用的 pairs
           detectedPairs = {};
 
           showNotification(
-            `已合併 ${merged} 條線段，節省 ${savedLength.toFixed(2)} 公尺`,
+            `已合併 ${merged} 條線段，節省 ${savedLengthVal.toFixed(2)} 公尺`,
             "success",
           );
 
@@ -11380,10 +11401,13 @@
         if (result.success) {
           const cleared = result.segments_cleared || 0;
 
-          // 重置 UI
-          document.getElementById("mergedSegmentCount").textContent = "0";
-          document.getElementById("savedLength").textContent = "0 m";
-          document.getElementById("clearMergingBtn").style.display = "none";
+          // 重置 UI (null guards for elements that may not exist)
+          const mergedCountEl = document.getElementById("mergedSegmentCount");
+          if (mergedCountEl) mergedCountEl.textContent = "0";
+          const savedLengthEl = document.getElementById("savedLength");
+          if (savedLengthEl) savedLengthEl.textContent = "0 m";
+          const clearBtn = document.getElementById("clearMergingBtn");
+          if (clearBtn) clearBtn.style.display = "none";
 
           showNotification(`已清除 ${cleared} 條合併標記`, "info");
 
@@ -11415,20 +11439,20 @@
 
         if (result.success && result.data.merge_statistics) {
           const stats = result.data.merge_statistics;
-          document.getElementById("mergedSegmentCount").textContent =
-            stats.merged_segments || 0;
+          const mergedCountEl = document.getElementById("mergedSegmentCount");
+          if (mergedCountEl) mergedCountEl.textContent = stats.merged_segments || 0;
 
           const savedLength = convertToMeters(
             stats.merged_length || 0,
             state.insunits,
           );
-          document.getElementById("savedLength").textContent =
-            savedLength.toFixed(2) + " m";
+          const savedLengthEl = document.getElementById("savedLength");
+          if (savedLengthEl) savedLengthEl.textContent = savedLength.toFixed(2) + " m";
 
           // 如果有已合併線段，顯示清除按鈕
           if (stats.merged_segments > 0) {
-            document.getElementById("clearMergingBtn").style.display =
-              "block";
+            const clearBtn = document.getElementById("clearMergingBtn");
+            if (clearBtn) clearBtn.style.display = "block";
           }
         }
       } catch (e) {

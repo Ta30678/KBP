@@ -2226,7 +2226,7 @@ class DatabaseManager:
             if cl.get('pairing_info'):
                 try:
                     cl['pairing'] = json.loads(cl['pairing_info'])
-                except:
+                except (json.JSONDecodeError, TypeError, ValueError):
                     cl['pairing'] = None
 
         # 取得所有未配對線段
@@ -2432,7 +2432,7 @@ def demo():
     # 檢查未分類
     uncategorized = db.get_uncategorized_summary(project_id)
     if uncategorized:
-        print("\n⚠ 未分類的線段:")
+        print("\n[WARNING] Uncategorized segments:")
         for row in uncategorized:
             print(f"  {row['dxf_layer']}: {row['segment_count']} 條")
     

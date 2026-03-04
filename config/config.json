@@ -7,7 +7,7 @@
   },
   "paths": {
     "upload_folder": "uploads",
-    "database": "wall_calculator.db",
+    "database": "data/wall_calculator.db",
     "static_folder": "static",
     "cache_folder": "cache"
   },

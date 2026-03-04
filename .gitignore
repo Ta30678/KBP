@@ -33,10 +33,12 @@ wheels/
 
 # Project specific
 uploads/
-*.db
 *.sqlite
 *.sqlite3
-nul
+
+# Database data directory (keep dir, ignore contents)
+data/*
+!data/.gitkeep
 
 # Server runtime logs
 server_log.txt
@@ -65,3 +67,6 @@ htmlcov/
 
 # Backup files from refactoring
 _backup_legacy_files/
+
+# Claude Code worktrees
+.claude/worktrees/

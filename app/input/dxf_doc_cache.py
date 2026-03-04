@@ -38,7 +38,7 @@ class DXFDocumentCache:
             abs_path = os.path.abspath(filepath)
             mtime = int(os.path.getmtime(filepath))
             return f"{abs_path}:{mtime}"
-        except:
+        except OSError:
             return filepath
     
     def get(self, filepath: str) -> Optional[Any]:

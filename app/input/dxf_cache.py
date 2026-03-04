@@ -107,7 +107,7 @@ class DXFCache:
             # 刪除損壞的快取
             try:
                 os.remove(cache_path)
-            except:
+            except OSError:
                 pass
             return None
 

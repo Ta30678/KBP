@@ -1,17 +1,28 @@
 """
 Flask API Backend for Wall Quantity Calculator
-提供 RESTful API 供前端使用
+
+RESTful API providing ~60 endpoints for DXF wall quantity calculation:
+- File processing (upload, parse, parse-local)
+- Project/building/floor/category CRUD
+- Layer-on-demand loading (with multiprocess support)
+- Geometry processing (parallel groups, collinear overlaps, centerlines)
+- Calculation batches and statistics
+- E2K structural overlay
+- Excel/CSV export
 """
+import builtins
+import io
+import json
+import os
+import re
+import sys
+import time
+import traceback
+import zipfile
+
 from flask import Flask, request, jsonify, send_from_directory, send_file
 from flask_cors import CORS
 from werkzeug.utils import secure_filename
-import builtins
-import os
-import sys
-import json
-import re
-import io
-import zipfile
 
 # Add project root to Python path
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
@@ -19,7 +30,6 @@ sys.path.insert(0, project_root)
 
 from app.data.database import DatabaseManager
 from app.input.dxf_parser import DXFParser
-
 from app.business.wall_merger import WallMerger, CenterlineCalculator, parallel_groups_to_dict
 from app.business.geometry_utils import find_collinear_groups_by_layer, merge_collinear_chain
 from app.input.e2k_parser import E2KParser
@@ -89,9 +99,43 @@ stats_progress = {}
 e2k_sessions = {}
 e2k_id_counter = 0
 
+
+# === Helper Functions ===
+
+def _segments_to_frontend_format(db_segments: list) -> list:
+    """Convert database segment rows to the JSON format expected by the frontend.
+
+    This is used by multiple endpoints (load-layers, integrate-collinear, etc.)
+    to provide a consistent segment representation.
+    """
+    result = []
+    for seg in db_segments:
+        result.append({
+            'id': seg['id'],
+            'layer': seg['dxf_layer'],
+            'entity_type': seg['entity_type'],
+            'start_point': [seg['start_x'], seg['start_y']],
+            'end_point': [seg['end_x'], seg['end_y']],
+            'length': seg['length'],
+            'vertices': json.loads(seg['vertices_json']) if seg.get('vertices_json') else None,
+            'is_virtual_merged': seg.get('is_virtual_merged', 0) == 1,
+        })
+    return result
+
+
+def _get_project_insunits(project_id: int, frontend_insunits=None) -> int:
+    """Resolve the effective INSUNITS value for a project.
+
+    Prefers the frontend-provided value (user override) over the database value.
+    """
+    if frontend_insunits is not None:
+        return frontend_insunits
+    project = db.get_project(project_id)
+    return project.get('insunits', 0) if project else 0
+
+
 @app.errorhandler(500)
 def handle_500_error(e):
-    import traceback
     # 取得原始異常（如果有的話）
     original = getattr(e, 'original_exception', None) or e
     error_msg = str(original)
@@ -185,7 +229,6 @@ def upload_file():
     filename = secure_filename(file.filename)
     if not filename or '.' not in filename:
         # secure_filename 去掉了所有中文字元和副檔名，使用時間戳作為檔名
-        import time
         ext = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else 'dxf'
         filename = f"upload_{int(time.time())}.{ext}"
     filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
@@ -215,8 +258,6 @@ def parse_local_dxf():
     Returns:
         與 /api/parse 相同的回應格式
     """
-    import time
-    
     data = request.json
     filepath = data.get('filepath')
     project_name = data.get('project_name', '未命名專案')
@@ -329,8 +370,6 @@ def parse_dxf():
     對於大於 30MB 的檔案，自動使用輕量級串流解析模式，
     可將 90MB 檔案的圖層提取時間從 >60s 降至 ~5s。
     """
-    import time
-    
     data = request.json
     filepath = data.get('filepath')
     project_name = data.get('project_name', '未命名專案')
@@ -366,7 +405,6 @@ def parse_dxf():
                 return jsonify({"success": False, "error": "無法解析 DXF 檔案"}), 400
             layers = parser.extract_layers()
     except Exception as e:
-        import traceback
         traceback.print_exc()
         return jsonify({"success": False, "error": f"解析 DXF 時發生錯誤: {str(e)}"}), 400
     
@@ -777,9 +815,8 @@ def load_layers_on_demand(project_id):
             "processing_mode": "parallel" | "sequential"
         }
     """
-    import time
     start_time = time.time()
-    
+
     data = request.json
     layers_to_load = data.get('layers', [])
     use_parallel = data.get('use_parallel', True)
@@ -848,20 +885,7 @@ def load_layers_on_demand(project_id):
 
     # 取得所有指定圖層的線段（包含之前載入的和新載入的）
     all_segments = db.get_segments_by_layers(project_id, layers_to_load, exclude_merged=False)
-
-    # 轉換為前端需要的格式
-    segments_for_frontend = []
-    for seg in all_segments:
-        segments_for_frontend.append({
-            'id': seg['id'],
-            'layer': seg['dxf_layer'],
-            'entity_type': seg['entity_type'],
-            'start_point': [seg['start_x'], seg['start_y']],
-            'end_point': [seg['end_x'], seg['end_y']],
-            'length': seg['length'],
-            'vertices': json.loads(seg['vertices_json']) if seg.get('vertices_json') else None,
-            'is_virtual_merged': seg.get('is_virtual_merged', 0) == 1
-        })
+    segments_for_frontend = _segments_to_frontend_format(all_segments)
 
     elapsed = time.time() - start_time
     print(f"[load-layers] 回傳 {len(segments_for_frontend)} 條線段（{len(layers_to_load)} 個圖層）")
@@ -1017,20 +1041,7 @@ def integrate_collinear_for_layers(project_id):
     # ==================== 取得最終線段 ====================
     # 取得更新後的線段（指定圖層，排除已合併和已分割的原始線段）
     updated_segments = db.get_segments_by_layers(project_id, layers, exclude_merged=True)
-
-    # 轉換為前端需要的格式
-    segments_for_frontend = []
-    for seg in updated_segments:
-        segments_for_frontend.append({
-            'id': seg['id'],
-            'layer': seg['dxf_layer'],
-            'entity_type': seg['entity_type'],
-            'start_point': [seg['start_x'], seg['start_y']],
-            'end_point': [seg['end_x'], seg['end_y']],
-            'length': seg['length'],
-            'vertices': json.loads(seg['vertices_json']) if seg.get('vertices_json') else None,
-            'is_virtual_merged': seg.get('is_virtual_merged', 0) == 1
-        })
+    segments_for_frontend = _segments_to_frontend_format(updated_segments)
 
     print(f"[integrate-collinear] 圖層 {layers} 處理完成，最終線段數: {len(segments_for_frontend)}")
 
@@ -1232,9 +1243,7 @@ def calculate_centerlines(project_id):
     merge_overlaps = data.get('merge_overlaps', True)
     preview_only = data.get('preview_only', False)
 
-    # 取得專案的 insunits 用於座標精度計算
-    project = db.get_project(project_id)
-    insunits = project.get('insunits', 0) if project else 0
+    insunits = _get_project_insunits(project_id)
 
     result = centerline_calculator.calculate_centerlines(
         project_id,
@@ -1491,18 +1500,10 @@ def calculate_centerlines_from_selection(project_id):
         auto_break = data.get('auto_break', True)
         merge_overlaps = data.get('merge_overlaps', True)
 
-        # 優先使用前端傳入的 insunits（用戶手動選擇的單位）
-        # 如果沒有傳入，才從資料庫讀取
+        # Resolve INSUNITS (frontend override > database value)
         frontend_insunits = data.get('insunits')
-
-        # 取得專案的 insunits 用於座標精度計算
-        project = db.get_project(project_id)
-        db_insunits = project.get('insunits', 0) if project else 0
-
-        # 優先順序: 前端傳入 > 資料庫值
-        insunits = frontend_insunits if frontend_insunits is not None else db_insunits
-
-        print(f"[calculate_centerlines_from_selection] INSUNITS: frontend={frontend_insunits}, db={db_insunits}, final={insunits}")
+        insunits = _get_project_insunits(project_id, frontend_insunits)
+        print(f"[calculate_centerlines_from_selection] INSUNITS: final={insunits}")
 
         print(f"[calculate_centerlines_from_selection] 收到請求: project_id={project_id}, segment_ids 數量={len(segment_ids)}")
         print(f"[calculate_centerlines_from_selection] segment_ids: {segment_ids[:10]}..." if len(segment_ids) > 10 else f"[calculate_centerlines_from_selection] segment_ids: {segment_ids}")
@@ -1572,7 +1573,6 @@ def calculate_centerlines_from_selection(project_id):
         return jsonify(result)
 
     except Exception as e:
-        import traceback
         error_msg = f'計算中心線時發生內部錯誤: {str(e)}'
         print(f"[calculate_centerlines_from_selection] 錯誤: {error_msg}")
         traceback.print_exc()
@@ -1651,10 +1651,8 @@ def calculate_objects(project_id):
                 'error': '請提供要計算的線段 ID 列表'
             }), 400
 
-        # 取得專案的 insunits
-        project = db.get_project(project_id)
-        db_insunits = project.get('insunits', 0) if project else 0
-        insunits = frontend_insunits if frontend_insunits is not None else db_insunits
+        # Resolve INSUNITS (frontend override > database value)
+        insunits = _get_project_insunits(project_id, frontend_insunits)
         assigned_type_map = {}
         if isinstance(assigned_type_map_raw, dict):
             for segment_id_text, type_name in assigned_type_map_raw.items():
@@ -1900,7 +1898,6 @@ def calculate_objects(project_id):
             }
 
     except Exception as e:
-        import traceback
         error_msg = f'計算物件時發生錯誤: {str(e)}'
         print(f"[calculate_objects] 錯誤: {error_msg}", flush=True)
         try:
@@ -1931,7 +1928,6 @@ def get_all_calculated_results(project_id):
             'uncovered_segments': results['uncovered_segments']
         })
     except Exception as e:
-        import traceback
         traceback.print_exc()
         return jsonify({'success': False, 'error': str(e)}), 500
 
@@ -2065,7 +2061,6 @@ def get_statistics_from_calculated(project_id):
         })
 
     except Exception as e:
-        import traceback
         error_msg = f'統計時發生錯誤: {str(e)}'
         print(f"[statistics-from-calculated] 錯誤: {error_msg}")
         traceback.print_exc()
@@ -2281,301 +2276,8 @@ def export_csv(project_id):
 
 # ==================== Excel 匯出 ====================
 
-def _extract_thickness_cm(name):
-    """從類別名稱解析牆厚 (cm)，例如 '15cm外牆' -> 15。找不到回傳 None。"""
-    m = re.search(r'(\d+(?:\.\d+)?)\s*cm', name, re.IGNORECASE)
-    return float(m.group(1)) if m else None
-
-
-def _classify_layer(name):
-    """
-    依類別名稱分類，回傳 (section, row_label, sub_label)。
-    section: '外牆' | '內牆' | '其他'
-    row_label: 最終列名 (已含厚度前綴，如 '15cm外牆')
-    sub_label: '梁下' | '版下' | ''
-    """
-    t = _extract_thickness_cm(name)
-    tcm = f"{int(t)}cm" if t is not None and t == int(t) else (f"{t}cm" if t is not None else "")
-
-    if '帷幕' in name:
-        return ('外牆', '帷幕外牆', '')
-    if '連續壁' in name:
-        return ('外牆', f"{tcm}連續壁" if tcm else '連續壁', '')
-    if '外牆' in name:
-        return ('外牆', f"{tcm}外牆" if tcm else '外牆', '')
-    if '輕隔間' in name:
-        return ('內牆', '輕隔間', '')
-    if '輕質灌漿' in name:
-        return ('內牆', '輕質灌漿牆', '')
-    if '內牆' in name:
-        sub = '梁下' if '梁下' in name else ('版下' if '版下' in name else '')
-        label = f"{tcm}RC內牆" if tcm else 'RC內牆'
-        return ('內牆', label, sub)
-    if '陽台' in name:
-        return ('其他', '陽台牆', '')
-    if 'RC' in name or '剪力' in name:
-        return ('其他', f"{tcm}RC(剪力)牆" if tcm else 'RC(剪力)牆', '')
-    return ('其他', name, '')
-
-
-def _build_excel_sheet(ws, layers, category_meta):
-    """
-    在 openpyxl worksheet ws 上寫入牆量統計表（固定格式）。
-    layers: [{"layer": str, "centerlineLengthM": float}]
-    category_meta: {category_name: {"wall_thickness": float|None, "height_formula": str|None}}
-
-    固定行配置（最小情況）:
-    Row 1-4:   標題與表頭
-    Row 5:     空白行
-    Row 6-10:  樓板（最少 5 行）
-    Row 11:    空白行
-    Row 12:    外牆 區段標題
-    Row 13-16: 外牆 數據（最少 4 行）
-    Row 17:    空白行
-    Row 18:    內牆 區段標題
-    Row 19:    梁下RC內牆
-    Row 20:    版下RC內牆
-    Row 21:    輕隔間（固定）
-    Row 22:    輕質灌漿牆（固定）
-    Row 23:    陽台牆（固定，與內牆不空行隔開）
-    Row 24+:   其他類型
-    """
-    from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
-
-    # ── Styles ──────────────────────────────────────────────────
-    RED_FILL     = PatternFill("solid", fgColor="CC0000")
-    GRAY_FILL    = PatternFill("solid", fgColor="D9D9D9")
-    SECTION_FILL = PatternFill("solid", fgColor="F2F2F2")
-    WHITE_FONT   = Font(bold=True, color="FFFFFF", size=12)
-    BOLD         = Font(bold=True)
-    SMALL        = Font(size=9, italic=True, color="595959")
-    SECT_FONT    = Font(bold=True, italic=True)
-
-    thin   = Side(style='thin')
-    BORDER = Border(left=thin, right=thin, top=thin, bottom=thin)
-    CENTER = Alignment(horizontal='center', vertical='center')
-    LEFT   = Alignment(horizontal='left', vertical='center')
-
-    NUM_COLS = 5  # A ~ E
-
-    # ── Helper writers ──────────────────────────────────────────
-    def _border_row(r):
-        for c in range(1, NUM_COLS + 1):
-            ws.cell(row=r, column=c).border = BORDER
-
-    def _blank_row(r):
-        _border_row(r)
-
-    def _section_header(r, label):
-        cell = ws.cell(row=r, column=1, value=label)
-        cell.font = SECT_FONT
-        cell.fill = SECTION_FILL
-        cell.alignment = LEFT
-        cell.border = BORDER
-        for c in range(2, NUM_COLS + 1):
-            sc = ws.cell(row=r, column=c)
-            sc.fill = SECTION_FILL
-            sc.border = BORDER
-
-    def _data_row(r, label='', length='', thickness='',
-                  unit_weight='---', height='---'):
-        ws.cell(row=r, column=1, value=label).border = BORDER
-        ws.cell(row=r, column=1).alignment = LEFT
-
-        disp_len = round(length, 2) if isinstance(length, (int, float)) and length > 0 else ''
-        ws.cell(row=r, column=2, value=disp_len).border = BORDER
-        ws.cell(row=r, column=2).alignment = CENTER
-
-        ws.cell(row=r, column=3, value=thickness or '').border = BORDER
-        ws.cell(row=r, column=3).alignment = CENTER
-
-        ws.cell(row=r, column=4, value=unit_weight).border = BORDER
-        ws.cell(row=r, column=4).alignment = CENTER
-
-        ws.cell(row=r, column=5, value=height).border = BORDER
-        ws.cell(row=r, column=5).alignment = CENTER
-
-    # ── Rows 1-4: Fixed headers ─────────────────────────────────
-    ws.merge_cells('A1:E1')
-    c = ws['A1']
-    c.value = '請輸入下表資訊'
-    c.fill = RED_FILL; c.font = WHITE_FONT; c.alignment = CENTER; c.border = BORDER
-
-    ws.merge_cells('B2:E2')
-    ws['A2'].value = ''; ws['A2'].border = BORDER
-    c = ws['B2']
-    c.value = '牆板資訊'
-    c.fill = GRAY_FILL; c.font = BOLD; c.alignment = CENTER; c.border = BORDER
-
-    for col, h in enumerate(['', '面積/牆長', '版厚/牆厚', '單位重', '女兒牆高'], 1):
-        c = ws.cell(row=3, column=col, value=h)
-        c.font = BOLD; c.alignment = CENTER; c.border = BORDER
-
-    for col, u in enumerate(['', 'm2/m', 'cm', 'tf/m2', 'm'], 1):
-        c = ws.cell(row=4, column=col, value=u)
-        c.font = SMALL; c.alignment = CENTER; c.border = BORDER
-
-    # ── Row 5: Blank ────────────────────────────────────────────
-    _blank_row(5)
-
-    # ── Rows 6-10: 樓板 (min 5 rows) ───────────────────────────
-    _section_header(6, '樓板：')
-    for r in range(7, 11):
-        _data_row(r, '', '', '', '---', '---')
-
-    # ── Row 11: Blank ───────────────────────────────────────────
-    _blank_row(11)
-
-    # ── Classify layers ─────────────────────────────────────────
-    outer_items = []            # 外牆
-    inner_beam_items = []       # 梁下 RC 內牆
-    inner_slab_items = []       # 版下 RC 內牆
-    light_partition_len = 0.0   # 輕隔間 total length
-    light_grout_len = 0.0       # 輕質灌漿牆 total length
-    balcony_items = []          # 陽台牆
-    other_items = []            # 剪力牆 etc.
-
-    for item in layers:
-        name = item.get('layer', '')
-        length = item.get('centerlineLengthM', 0)
-        frontend_category = item.get('category', '') or ''
-
-        section, row_label, sub_label = _classify_layer(name)
-
-        # 優先使用前端指派類型的分類（外牆/內牆/其他）
-        if frontend_category in ('外牆', '內牆', '其他'):
-            section = frontend_category
-
-        t = _extract_thickness_cm(name)
-        if t is None and name in category_meta:
-            wt = category_meta[name].get('wall_thickness')
-            if wt:
-                t = wt / 10.0  # mm -> cm
-
-        entry = {
-            'name': name,
-            'row_label': row_label,
-            'length': length,
-            'thickness': round(t, 1) if t is not None else None,
-        }
-
-        if section == '外牆':
-            outer_items.append(entry)
-        elif section == '內牆':
-            if '輕隔間' in name:
-                light_partition_len += length
-            elif '輕質灌漿' in name:
-                light_grout_len += length
-            elif sub_label == '梁下':
-                inner_beam_items.append(entry)
-            elif sub_label == '版下':
-                inner_slab_items.append(entry)
-            else:
-                # RC 內牆 without explicit 梁下/版下 -> default to 梁下
-                inner_beam_items.append(entry)
-        elif section == '其他':
-            if '陽台' in name:
-                h = 1.2  # default height
-                if name in category_meta:
-                    hf = category_meta[name].get('height_formula', '')
-                    try:
-                        hv = float(hf)
-                        h = round(hv / 1000.0, 3) if hv > 10 else round(hv, 3)
-                    except (ValueError, TypeError):
-                        pass
-                entry['height'] = h
-                if entry['thickness'] is None:
-                    entry['thickness'] = 12  # default 12 cm
-                balcony_items.append(entry)
-            else:
-                other_items.append(entry)
-
-    # ── Row 12: 外牆 section header ─────────────────────────────
-    _section_header(12, '外牆：')
-
-    # ── Rows 13+: 外牆 data (min 4 rows) ────────────────────────
-    row = 13
-    for entry in outer_items:
-        is_curtain = '帷幕' in entry['name']
-        _data_row(
-            row,
-            label=entry['row_label'],
-            length=entry['length'],
-            thickness='' if is_curtain else (entry['thickness'] or ''),
-            unit_weight=0.1 if is_curtain else '---',
-            height='---',
-        )
-        row += 1
-    # Pad to min 4 data rows (rows 13-16)
-    while row < 17:
-        _data_row(row)
-        row += 1
-
-    # ── Blank row after 外牆 ────────────────────────────────────
-    _blank_row(row)
-    row += 1
-
-    # ── 內牆 section header ─────────────────────────────────────
-    _section_header(row, '內牆：')
-    row += 1
-
-    # ── 梁下 RC 內牆 (at least 1 row) ──────────────────────────
-    if inner_beam_items:
-        for entry in inner_beam_items:
-            _data_row(row, entry['row_label'], entry['length'],
-                      entry['thickness'] or '', '---', '---')
-            row += 1
-    else:
-        _data_row(row, '梁下RC內牆', '', '', '---', '---')
-        row += 1
-
-    # ── 版下 RC 內牆 (at least 1 row) ──────────────────────────
-    if inner_slab_items:
-        for entry in inner_slab_items:
-            _data_row(row, entry['row_label'], entry['length'],
-                      entry['thickness'] or '', '---', '---')
-            row += 1
-    else:
-        _data_row(row, '版下RC內牆', '', '', '---', '---')
-        row += 1
-
-    # ── 輕隔間 (always present) ─────────────────────────────────
-    _data_row(row, '輕隔間',
-              light_partition_len if light_partition_len > 0 else '',
-              '---', 0.1, '---')
-    row += 1
-
-    # ── 輕質灌漿牆 (always present) ─────────────────────────────
-    _data_row(row, '輕質灌漿牆',
-              light_grout_len if light_grout_len > 0 else '',
-              '---', 0.12, '---')
-    row += 1
-
-    # ── 陽台牆 (always present, NO blank row before) ────────────
-    if balcony_items:
-        for entry in balcony_items:
-            _data_row(row, '陽台牆', entry['length'],
-                      entry['thickness'], '---', entry['height'])
-            row += 1
-    else:
-        _data_row(row, '陽台牆', '', 12, '---', 1.2)
-        row += 1
-
-    # ── Other custom types (剪力牆 etc.) ────────────────────────
-    for entry in other_items:
-        _data_row(row, entry['row_label'], entry['length'],
-                  entry['thickness'] or '', '---', '---')
-        row += 1
-
-    # ── Column widths ───────────────────────────────────────────
-    ws.column_dimensions['A'].width = 22
-    ws.column_dimensions['B'].width = 14
-    ws.column_dimensions['C'].width = 12
-    ws.column_dimensions['D'].width = 10
-    ws.column_dimensions['E'].width = 12
-    ws.row_dimensions[1].height = 22
-
-    return row
+# Excel helper functions extracted to app/api/excel_helpers.py
+from app.api.excel_helpers import build_excel_sheet as _build_excel_sheet
 
 
 @app.route('/api/export/excel', methods=['POST'])
@@ -2602,7 +2304,6 @@ def export_excel():
     try:
         return _do_export_excel(openpyxl, records)
     except Exception as e:
-        import traceback
         tb = traceback.format_exc()
         app.logger.error("Excel export error:\n%s", tb)
         return jsonify({"success": False, "error": str(e)}), 500
@@ -2612,6 +2313,7 @@ def _do_export_excel(openpyxl, records):
     import base64
     try:
         from openpyxl.drawing.image import Image as XlImage
+        import PIL  # noqa: F401 — Pillow must be installed for XlImage to work
         has_image_support = True
     except ImportError:
         has_image_support = False
@@ -2701,20 +2403,6 @@ def _do_export_excel(openpyxl, records):
     )
 
 
-@app.route('/excel-icon.png')
-def serve_excel_icon():
-    """提供 Excel 圖示檔案"""
-    # Try the exact filename with en-dash
-    for candidate in [
-        'Microsoft_Office_Excel_\u2013present\u2019.svg.png',
-        'Microsoft_Office_Excel_(2025\u2013present).svg.png',
-    ]:
-        full = os.path.join(project_root, candidate)
-        if os.path.exists(full):
-            return send_file(full, mimetype='image/png')
-    return ('', 404)
-
-
 # ==================== E2K 結構圖 API ====================
 
 from app.data.e2k_database import e2k_db
@@ -2764,7 +2452,6 @@ def upload_e2k():
             }
         })
     except Exception as e:
-        import traceback
         traceback.print_exc()
         return jsonify({"success": False, "error": f"E2K 解析失敗: {str(e)}"}), 500
 
