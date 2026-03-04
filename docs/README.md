@@ -191,16 +191,6 @@ GET  /api/projects/<id>/export/csv            - 匯出 CSV 統計
 - REST API
 - 資料庫架構
 
-**⚠️ 部分完成**:
-- 分棟分層 API 已完成，但前端 UI 尚未開發
-
-**❌ 待開發**:
-- Canvas 視覺化渲染線段
-- 圖層對應 UI
-- Undo/Redo 功能
-- 疊圖功能
-- CSV 匯出前端整合
-
 ## 常見問題 Troubleshooting
 
 ### DXF 解析失敗
