@@ -62,6 +62,8 @@ UPLOAD_FOLDER = os.path.join(project_root, config['paths']['upload_folder'])
 DB_PATH = os.path.join(project_root, config['paths']['database'])
 ALLOWED_EXTENSIONS = set(config['file_upload']['allowed_extensions'])
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+os.makedirs(os.path.join(project_root, config['paths'].get('cache_folder', 'cache')), exist_ok=True)
 
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = config['app']['max_content_length_mb'] * 1024 * 1024
